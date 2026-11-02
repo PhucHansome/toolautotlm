@@ -42,6 +42,7 @@ from team_manager import (
     set_current_emu, get_current_emu,
     set_hijack, is_hijacked, clear_hijack,   # ⭐ v23.35
     set_disconnect, is_disconnected, clear_disconnect, # ⭐ FIX: Import hàm xử lý mất kết nối
+    set_train_spot, get_train_spot, has_train_spot, clear_train_spot, # ⭐ v25.3
 )
 
 from PyQt5.QtGui import QPainter, QPen, QColor, QFont
@@ -428,37 +429,168 @@ class AutoRunnerThread(QThread):
 
     def _run_phase_2(self):
         from team_manager import (
-            TeamManager, CHAT_INPUT_WAIT, CHAT_PASTE_SETTLE)
+            TeamManager, CHAT_INPUT_WAIT, CHAT_PASTE_SETTLE,
+            has_train_spot, set_train_spot, get_train_spot)
         self.phase_changed.emit("PHASE_2")
         self._emit_cycle(0, 0)
-        # ⭐ Bỏ log này — TeamManager đã log chi tiết ở Phase 2 rồi
-        # self._log("🚀 PHASE 2 — Chuỗi Chat 10 bước (gửi @GOTO bãi train)")
         tm = TeamManager(adb_ctrl=self.adb)
-        # ⭐ Giảm 1.0 → 0.7 (vẫn an toàn cho UI chat load, nhanh hơn 2.4s/chu kỳ)
         STEP = 0.7
         goto_text = self.config.get('goto_command', '@GOTO_3_221_186')
-        tm.click_chat_3_dots(client_mode='LDPLAYER', emu_id=self.emu_id)
-        if not self._sleep(STEP): return False
-        tm.click_chat_dropdown(client_mode='LDPLAYER', emu_id=self.emu_id)
-        if not self._sleep(STEP): return False
-        tm.click_chat_dropdown_detail_quandoan(client_mode='LDPLAYER', emu_id=self.emu_id)
-        if not self._sleep(STEP): return False
-        tm.click_chat_click_airplane(client_mode='LDPLAYER', emu_id=self.emu_id)
-        if not self._sleep(STEP): return False
-        tm.click_chat_click_send(client_mode='LDPLAYER', emu_id=self.emu_id)
-        if not self._sleep(STEP): return False
-        tm.click_chat_input_box(client_mode='LDPLAYER', emu_id=self.emu_id)
-        if not self._sleep(CHAT_INPUT_WAIT): return False
-        tm.paste_chat_text(goto_text, client_mode='LDPLAYER', emu_id=self.emu_id)
-        if not self._sleep(CHAT_PASTE_SETTLE): return False
-        tm.click_chat_click_send(client_mode='LDPLAYER', emu_id=self.emu_id)
-        if not self._sleep(STEP): return False
-        tm.click_chat_click_close_popup_chat(client_mode='LDPLAYER', emu_id=self.emu_id)
-        if not self._sleep(STEP): return False
-        tm.click_chat_click_turnon_tab_quandoan(client_mode='LDPLAYER', emu_id=self.emu_id)
-        # ⭐ Bỏ log này — TeamManager đã log "PHASE 2 Hoàn tất" rồi
-        # self._log(f"✔ PHASE 2 hoàn tất (goto={goto_text})")
-        return True
+        # ⭐ v25.3: Train spot = phase7_goto_command (Đi đến) | fallback (Tại bãi)
+        train_spot_cmd = (
+            self.config.get('phase7_goto_command') or '@GOTO_2_291_171')
+
+        _has_spot = has_train_spot(self.emu_id)
+
+        if not _has_spot:
+            # ═══════════════════════════════════════════════════════════
+            # CHU KỲ 1 — 12 bước: capture train_spot_text qua Ctrl+A/C
+            # ═══════════════════════════════════════════════════════════
+            self._log(
+                f"🚀 PHASE 2 (chu kỳ 1) — 12 bước, "
+                f"đọc train_spot từ clipboard "
+                f"(fallback='{train_spot_cmd}')", "ACTION")
+
+            # [1] 3 chấm
+            tm.click_chat_3_dots(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [2] Dropdown
+            tm.click_chat_dropdown(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [3] Chi tiết QĐ
+            tm.click_chat_dropdown_detail_quandoan(
+                client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [4] Máy bay
+            tm.click_chat_click_airplane(client_mode='LDPLAYER',
+                                          emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [5] Click input box
+            tm.click_chat_input_box(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(CHAT_INPUT_WAIT): return False
+
+            # [6] Ctrl+A → Ctrl+C → đọc Clipboard → lưu train_spot_text
+            # ⭐ Option B: KHÔNG paste ngầm — tin vào game auto-fill
+            self._log("📋 [P2-C1] Đọc Clipboard verify train_spot...", "INFO")
+            try:
+                read_value = tm.select_all_and_copy(self.emu_id)
+                if read_value:
+                    read_value = (
+                        read_value.strip()
+                        .replace('\n', '')
+                        .replace('\r', '')
+                    )
+                    if read_value.startswith('@GOTO_') or read_value.startswith('@'):
+                        set_train_spot(self.emu_id, read_value)
+                        self._log(
+                            f"✅ [P2-C1] Đã lưu train_spot='{read_value}' "
+                            f"(verify OK)", "ACTION")
+                    else:
+                        set_train_spot(self.emu_id, train_spot_cmd)
+                        self._log(
+                            f"⚠️ [P2-C1] Clipboard không phải @GOTO "
+                            f"('{read_value}') → fallback '{train_spot_cmd}'",
+                            "WARNING")
+                else:
+                    set_train_spot(self.emu_id, train_spot_cmd)
+                    self._log(
+                        f"⚠️ [P2-C1] Không đọc được Clipboard "
+                        f"→ fallback '{train_spot_cmd}'", "WARNING")
+            except Exception as e:
+                set_train_spot(self.emu_id, train_spot_cmd)
+                self._log(
+                    f"⚠️ [P2-C1] Lỗi verify: {e} "
+                    f"→ fallback '{train_spot_cmd}'", "WARNING")
+
+            # [7] Gửi train_spot đã paste
+            tm.click_chat_click_send(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [8] Input box lần 2
+            tm.click_chat_input_box(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(CHAT_INPUT_WAIT): return False
+
+            # [9] Paste @GOTO_2_218_199 (về Đại Lý)
+            tm.paste_chat_text(goto_text, client_mode='LDPLAYER',
+                                emu_id=self.emu_id)
+            if not self._sleep(CHAT_PASTE_SETTLE): return False
+
+            # [10] Gửi
+            tm.click_chat_click_send(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [11] Đóng popup
+            tm.click_chat_click_close_popup_chat(
+                client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [12] Tab QĐ
+            tm.click_chat_click_turnon_tab_quandoan(
+                client_mode='LDPLAYER', emu_id=self.emu_id)
+            self._log("✔ PHASE 2 (chu kỳ 1) hoàn tất", "ACTION")
+            return True
+        else:
+            # ═══════════════════════════════════════════════════════════
+            # CHU KỲ 2+ — 11 bước: dùng train_spot_text đã lưu
+            # ═══════════════════════════════════════════════════════════
+            _saved_spot = get_train_spot(self.emu_id) or train_spot_cmd
+            self._log(
+                f"🚀 PHASE 2 (chu kỳ 2+) — 11 bước, "
+                f"dùng train_spot='{_saved_spot}'", "ACTION")
+
+            # [1] 3 chấm
+            tm.click_chat_3_dots(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [2] Dropdown
+            tm.click_chat_dropdown(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [3] Chi tiết QĐ (KHÔNG có bước Máy bay)
+            tm.click_chat_dropdown_detail_quandoan(
+                client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [4] Click input box
+            tm.click_chat_input_box(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(CHAT_INPUT_WAIT): return False
+
+            # [5] Paste train_spot đã lưu
+            tm.paste_chat_text(_saved_spot, client_mode='LDPLAYER',
+                                emu_id=self.emu_id)
+            if not self._sleep(CHAT_PASTE_SETTLE): return False
+
+            # [6] Gửi
+            tm.click_chat_click_send(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [7] Input box lần 2
+            tm.click_chat_input_box(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(CHAT_INPUT_WAIT): return False
+
+            # [8] Paste @GOTO_2_218_199 (về Đại Lý)
+            tm.paste_chat_text(goto_text, client_mode='LDPLAYER',
+                                emu_id=self.emu_id)
+            if not self._sleep(CHAT_PASTE_SETTLE): return False
+
+            # [9] Gửi
+            tm.click_chat_click_send(client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [10] Đóng popup
+            tm.click_chat_click_close_popup_chat(
+                client_mode='LDPLAYER', emu_id=self.emu_id)
+            if not self._sleep(STEP): return False
+
+            # [11] Tab QĐ
+            tm.click_chat_click_turnon_tab_quandoan(
+                client_mode='LDPLAYER', emu_id=self.emu_id)
+            self._log("✔ PHASE 2 (chu kỳ 2+) hoàn tất", "ACTION")
+            return True
 
     def _run_phase_3(self):
         from team_manager import TeamManager

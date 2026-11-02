@@ -142,6 +142,47 @@ def reset_global_stop(emu_id=None):
     clear_disconnect(emu_id)
 # ============================================================
 
+# ============================================================
+# ⭐ v25.2: TRAIN SPOT STORAGE (multi-instance)
+# - Mỗi emulator lưu 1 giá trị train_spot_text (VD: @GOTO_2_291_171)
+# - P2 chu kỳ 1: SET giá trị (sau khi Ctrl+A/C đọc clipboard)
+# - P2 chu kỳ 2+: GET giá trị để paste lại
+# - P6: GET giá trị → nếu có → dùng flow 14 bước, không → 13 bước
+# - P4: GET giá trị → click link trong chat để chạy về bãi train
+# ============================================================
+_train_spots = {}                # {emu_id: str}
+_train_spots_lock = _threading.Lock()
+
+def set_train_spot(emu_id, text):
+    """Lưu train_spot_text cho emu_id. Gọi từ P2 chu kỳ 1."""
+    if not emu_id or not text:
+        return
+    with _train_spots_lock:
+        _train_spots[emu_id] = str(text).strip()
+
+def get_train_spot(emu_id=None):
+    """Đọc train_spot_text. Nếu emu_id=None → dùng thread-local."""
+    if emu_id is None:
+        emu_id = get_current_emu()
+    if emu_id is None:
+        return None
+    with _train_spots_lock:
+        return _train_spots.get(emu_id)
+
+def has_train_spot(emu_id=None):
+    """Check đã có train_spot_text chưa."""
+    val = get_train_spot(emu_id)
+    return bool(val)
+
+def clear_train_spot(emu_id=None):
+    """Xoá train_spot_text của emu_id (hoặc toàn bộ nếu None)."""
+    with _train_spots_lock:
+        if emu_id is None:
+            _train_spots.clear()
+        else:
+            _train_spots.pop(emu_id, None)
+# ============================================================
+
 
 try:
     import pytesseract
@@ -504,6 +545,28 @@ PHASE_6_STEPS = (
     ("click", 761, 615, 2.0, None),
     ("click", 855, 678, 8.0, None),
     ("click", 628, 696, 25.0, None),
+)
+
+# ⭐ v25.3: PHASE 6 flow 14 BƯỚC — dùng khi ĐÃ có train_spot_text (chết trong lúc cày)
+# Khác flow 13 bước:
+#   - BỎ bước "Máy bay (38, 520)" và "Gửi trống (362, 520)"
+#   - Dùng action "type" (chỉ type, KHÔNG click — bước trước đã click input)
+#   - Placeholder "{TRAIN_SPOT}" sẽ được thay bằng giá trị thực từ get_train_spot()
+PHASE_6_STEPS_WITH_TRAIN = (
+    ("click", 635, 458, 1.0, None),              # 1. Mở chat
+    ("click", 127, 521, 1.0, None),              # 2. Dropdown
+    ("click", 128, 490, 1.0, None),              # 3. Chi tiết QĐ
+    ("click", 77,  558, 1.0, None),              # 4. Input box
+    ("type",  77,  558, 0.5, "{TRAIN_SPOT}"),    # 5. Paste train_spot
+    ("click", 362, 520, 1.0, None),              # 6. Gửi
+    ("click", 77,  558, 1.0, None),              # 7. Input box lần 2
+    ("type",  77,  558, 0.5, "@GOTO_2_218_199"), # 8. Paste @GOTO Đại Lý
+    ("click", 362, 520, 1.0, None),              # 9. Gửi
+    ("click", 410, 108, 1.0, None),              # 10. Đóng popup
+    ("click", 737, 433, 5.0, None),              # 11. NPC hồi sinh
+    ("click", 761, 615, 2.0, None),              # 12.
+    ("click", 855, 678, 8.0, None),              # 13.
+    ("click", 628, 696, 25.0, None),             # 14. Chạy bộ
 )
 
 # ⭐ Cắt bỏ nền cây xanh (y1: 22→26) và chữ "L" bên phải (x2: 180→155)
@@ -1024,6 +1087,88 @@ class TeamManager:
             except Exception as e:
                 logging.error(f"[TeamManager] Lỗi Win32 gõ chữ: {e}")
         return False
+
+    # ⭐ v25.3: Ctrl+A/C helpers — dùng cho P2 chu kỳ 1
+    def _adb_send_ctrl_combo(self, emu_id, keycode):
+        """Gửi Ctrl+<keycode> qua ADB input keycombination (Android 7+)."""
+        if not self.adb_ctrl:
+            return False
+        try:
+            self.adb_ctrl.run_cmd([
+                "-s", emu_id, "shell", "input", "keycombination",
+                "113", str(keycode)   # 113 = KEYCODE_CTRL_LEFT
+            ])
+            return True
+        except Exception as e:
+            logging.debug(f"[ADB] Ctrl+{keycode} lỗi: {e}")
+            return False
+
+    def select_all_and_copy(self, emu_id, wait_after=0.4):
+        """
+        Ctrl+A → Ctrl+C → đọc host clipboard.
+        LDPlayer phải bật "Shared Clipboard" trong Settings.
+        Trả về text đọc được hoặc None nếu fail.
+        """
+        KEYCODE_A = 29
+        KEYCODE_C = 31
+        if not self._adb_send_ctrl_combo(emu_id, KEYCODE_A):
+            return None
+        time.sleep(0.15)
+        if not self._adb_send_ctrl_combo(emu_id, KEYCODE_C):
+            return None
+        time.sleep(wait_after)   # Chờ LDPlayer sync sang host clipboard
+        try:
+            import pyperclip
+            text = pyperclip.paste()
+            if text:
+                return str(text).strip()
+        except ImportError:
+            logging.warning(
+                "[Clipboard] pyperclip chưa cài — pip install pyperclip")
+        except Exception as e:
+            logging.debug(f"[Clipboard] Lỗi đọc: {e}")
+        return None
+
+    # ⭐ v25.3: Ctrl+A/C helpers — dùng cho P2 chu kỳ 1
+    def _adb_send_ctrl_combo(self, emu_id, keycode):
+        """Gửi Ctrl+<keycode> qua ADB input keycombination (Android 7+)."""
+        if not self.adb_ctrl:
+            return False
+        try:
+            self.adb_ctrl.run_cmd([
+                "-s", emu_id, "shell", "input", "keycombination",
+                "113", str(keycode)   # 113 = KEYCODE_CTRL_LEFT
+            ])
+            return True
+        except Exception as e:
+            logging.debug(f"[ADB] Ctrl+{keycode} lỗi: {e}")
+            return False
+
+    def select_all_and_copy(self, emu_id, wait_after=0.4):
+        """
+        Ctrl+A → Ctrl+C → đọc host clipboard.
+        LDPlayer phải bật "Shared Clipboard" trong Settings.
+        Trả về text đọc được hoặc None nếu fail.
+        """
+        KEYCODE_A = 29
+        KEYCODE_C = 31
+        if not self._adb_send_ctrl_combo(emu_id, KEYCODE_A):
+            return None
+        time.sleep(0.15)
+        if not self._adb_send_ctrl_combo(emu_id, KEYCODE_C):
+            return None
+        time.sleep(wait_after)   # Chờ LDPlayer sync sang host clipboard
+        try:
+            import pyperclip
+            text = pyperclip.paste()
+            if text:
+                return str(text).strip()
+        except ImportError:
+            logging.warning(
+                "[Clipboard] pyperclip chưa cài — pip install pyperclip")
+        except Exception as e:
+            logging.debug(f"[Clipboard] Lỗi đọc: {e}")
+        return None
 
     # ================================================================
     # PREPROCESS
@@ -1699,34 +1844,64 @@ class TeamManager:
             info['click_coord'] = None
             return info
 
-        logging.warning("[P6] 🚨 POPUP TRỌNG THƯƠNG — HIJACK main thread!")
+        # ⭐ v25.3: Chọn flow dựa trên train_spot_text
+        train_spot = get_train_spot(emu_id) or ""
+        has_spot = bool(train_spot)
+        if has_spot:
+            logging.warning(
+                f"[P6] 🚨 TRỌNG THƯƠNG (CÓ train_spot='{train_spot}') "
+                f"→ flow 14 bước")
+            steps = PHASE_6_STEPS_WITH_TRAIN
+            check_after_step = 11   # NPC hồi sinh ở bước 11 (flow 14)
+        else:
+            logging.warning(
+                "[P6] 🚨 TRỌNG THƯƠNG (CHƯA có train_spot) "
+                "→ flow 13 bước")
+            steps = PHASE_6_STEPS
+            check_after_step = 10   # NPC hồi sinh ở bước 10 (flow 13)
+
         # ⭐ v23.35: Set hijack → main thread thoát phase hiện tại
         set_hijack(emu_id)
         try:
-            logging.warning("[P6] Chạy 13 bước hồi sinh...")
-            for idx, (action, cx, cy, delay, text) in enumerate(PHASE_6_STEPS, start=1):
+            logging.warning(f"[P6] Chạy {len(steps)} bước hồi sinh...")
+            for idx, step_tuple in enumerate(steps, start=1):
                 if is_global_stop():
                     break
+                action = step_tuple[0]
+                cx = step_tuple[1]
+                cy = step_tuple[2]
+                delay = step_tuple[3]
+                text = step_tuple[4] if len(step_tuple) > 4 else None
+
                 if action == "click":
-                    # ⭐ Bypass hijack check để P6 tap được
                     self._tap_at_720p(cx, cy, client_mode, emu_id,
                                        ignore_hijack=True)
                 elif action == "paste":
+                    # Click + type (dùng cho flow 13 bước)
                     self._tap_at_720p(cx, cy, client_mode, emu_id,
                                        ignore_hijack=True)
                     if delay > 0:
-                        # ⭐ v23.39: Dùng _sleep_p6_only — không bị bỏ qua delay
                         self._sleep_p6_only(0.3)
-                    self._type_text(text, client_mode, emu_id)
+                    if text:
+                        if text == "{TRAIN_SPOT}":
+                            text = train_spot
+                        if text:
+                            self._type_text(text, client_mode, emu_id)
+                elif action == "type":
+                    # CHỈ type (không click) — dùng cho flow 14 bước
+                    if text:
+                        if text == "{TRAIN_SPOT}":
+                            text = train_spot
+                        if text:
+                            self._type_text(text, client_mode, emu_id)
+
                 if delay > 0:
-                    # ⭐ v23.39: Dùng _sleep_p6_only — không check hijack
                     self._sleep_p6_only(delay)
 
-                # ⭐ v23.56: BƯỚC 10.5 — Detect UI state sau bước 10
-                if idx == 10:
+                # ⭐ v23.56 + v25.3: Detect UI state sau bước NPC hồi sinh
+                if idx == check_after_step:
                     try:
-                        logging.info("[P6] [B10.5] Detect UI state...")
-                        # Chụp frame MỚI để detect chính xác
+                        logging.info(f"[P6] [B{idx}.5] Detect UI state...")
                         frame_check = None
                         if self.adb_ctrl and emu_id:
                             try:
@@ -1737,39 +1912,36 @@ class TeamManager:
                         ui_info = self.detect_ui_state_details(frame_check) \
                             if frame_check is not None else {"state": "UNKNOWN"}
                         ui_state = ui_info.get("state", "UNKNOWN")
-                        logging.info(f"[P6] [B10.5] UI state = {ui_state}")
+                        logging.info(f"[P6] [B{idx}.5] UI state = {ui_state}")
 
                         if ui_state == "IN_INVENTORY":
-                            # Đóng túi đồ
                             ix, iy = COORD_INVENTORY_ACTION_720
                             logging.info(
-                                f"[P6] [B10.5] IN_INVENTORY → "
+                                f"[P6] [B{idx}.5] IN_INVENTORY → "
                                 f"click ({ix}, {iy}) đóng túi đồ")
                             self._tap_at_720p(ix, iy, client_mode, emu_id,
                                                ignore_hijack=True)
                         elif ui_state == "IN_SKILL_AREA":
                             logging.info(
-                                "[P6] [B10.5] IN_SKILL_AREA → không làm gì")
+                                f"[P6] [B{idx}.5] IN_SKILL_AREA → không làm gì")
                         else:
                             logging.info(
-                                f"[P6] [B10.5] {ui_state} → không làm gì")
+                                f"[P6] [B{idx}.5] {ui_state} → không làm gì")
 
-                        # Chờ 3s sau khi detect
-                        logging.info("[P6] [B10.5] Chờ 3s...")
+                        logging.info(f"[P6] [B{idx}.5] Chờ 3s...")
                         self._sleep_p6_only(3.0)
                     except Exception as e:
-                        logging.warning(f"[P6] [B10.5] Lỗi: {e}")
+                        logging.warning(f"[P6] [B{idx}.5] Lỗi: {e}")
 
-            # ⭐ v23.35: Chờ 4s sau hồi sinh (nhân vật ổn định)
             logging.info("[P6] Chờ 4s sau hồi sinh...")
-            # ⭐ v23.39: Dùng _sleep_p6_only — user stop sẽ dừng ngay
             self._sleep_p6_only(4.0)
 
             info['executed'] = True
             info['click_coord'] = COORD_PHASE_6_BTN_OPEN_CHAT_720
-            logging.warning("[P6] ✅ Xong Phase 6 + 4s — clear hijack.")
+            info['flow_used'] = 'WITH_TRAIN' if has_spot else 'NO_TRAIN'
+            logging.warning(
+                f"[P6] ✅ Xong Phase 6 ({len(steps)} bước) + 4s — clear hijack.")
         finally:
-            # ⭐ v23.35: Clear hijack → main thread resume
             clear_hijack(emu_id)
         return info
 
