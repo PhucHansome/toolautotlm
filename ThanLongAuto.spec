@@ -1,32 +1,47 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""
-ThanLongAuto.spec — PyInstaller spec để build .exe
-Build: pyinstaller ThanLongAuto.spec --clean --noconfirm
-"""
 import os
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_data_files
 
-# ═══════════════════════════════════════════════════════════════
-# CẤU HÌNH
-# ═══════════════════════════════════════════════════════════════
 APP_NAME   = "ThanLongMobileAutoPro"
 ENTRY_FILE = "main.py"
-ICON_FILE  = "icon.ico"   # Nếu không có icon → để nguyên, code tự bỏ qua
+ICON_FILE  = "icon.ico"
 
-# ⭐ NHÚNG TOÀN BỘ assets/ + tesseract_bin/ vào thư mục build
+# ═══════════════════════════════════════════════════════════════
+# DATAS
+# ═══════════════════════════════════════════════════════════════
 datas = [
     ("assets", "assets"),
     ("tesseract_bin", "tesseract_bin"),
 ]
+# ⭐ CA bundle cho HTTPS license check
+try:
+    datas += collect_data_files('certifi')
+except Exception as e:
+    print(f"[Spec] certifi lỗi: {e}")
 
-# ⭐ Hidden imports — Khai báo ĐẦY ĐỦ các module nội bộ của bạn
+# ═══════════════════════════════════════════════════════════════
+# HIDDEN IMPORTS
+# ═══════════════════════════════════════════════════════════════
 hiddenimports = [
+    # PyQt5
     "PyQt5.QtCore", "PyQt5.QtGui", "PyQt5.QtWidgets",
+    # Core libs
     "cv2", "numpy", "requests",
     "pytesseract", "PIL",
-    "win32gui", "win32api", "win32con", "win32event", "pywintypes",
+    # Win32
+    "win32gui", "win32api", "win32con", "win32event",
+    "win32process",       # ⭐ FIX — dùng trong MouseBlockHook
+    "win32clipboard",     # ⭐ FIX — backend của pyperclip
+    "pywintypes",
+    # ⭐ FIX CRITICAL: pyperclip — dùng trong P2 chu kỳ 1
+    "pyperclip",
+    # ⭐ ctypes.wintypes — dùng trong hook callbacks
+    "ctypes.wintypes",
+    # ⭐ SSL — cho requests HTTPS
+    "ssl",
+    # ⭐ Helper
     "resource_helper",
-    # ⭐ CÁC MODULE NỘI BỘ CỦA BẠN:
+    # ⭐ Module nội bộ
     "gui",
     "config",
     "bot_logic",
@@ -35,11 +50,13 @@ hiddenimports = [
     "login_dialog",
     "api_client",
     "license_checker",
-    "vision",       # ⭐ Đã bổ sung (trước đó bị thiếu)
-    "math",         # ⭐ Đã bổ sung (cho vẽ biểu đồ vàng)
+    "vision",
+    "math",
 ]
 
-# ⭐ Loại bỏ module không dùng → giảm size .exe
+# ═══════════════════════════════════════════════════════════════
+# EXCLUDES
+# ═══════════════════════════════════════════════════════════════
 excludes = [
     "matplotlib", "scipy", "pandas",
     "tkinter", "notebook", "IPython",
@@ -49,22 +66,25 @@ excludes = [
     "PyQt5.Qt3DCore", "PyQt5.Qt3DRender",
 ]
 
-# ⭐ Auto-collect cv2 + PyQt5 (bắt buộc vì chúng có DLL phụ đi kèm)
+# ═══════════════════════════════════════════════════════════════
+# COLLECT ALL — DLL phụ
+# ═══════════════════════════════════════════════════════════════
 datas_collected = list(datas)
 binaries_collected = []
 hiddenimports_collected = list(hiddenimports)
 
-for pkg in ("cv2", "PyQt5"):
+# ⭐ Mở rộng danh sách để collect_all (thêm numpy, pytesseract, requests)
+for pkg in ("cv2", "PyQt5", "numpy", "pytesseract", "requests"):
     try:
         tmp_datas, tmp_binaries, tmp_hidden = collect_all(pkg)
         datas_collected += tmp_datas
         binaries_collected += tmp_binaries
         hiddenimports_collected += tmp_hidden
     except Exception as e:
-        print(f"[Spec] Cảnh báo: collect_all('{pkg}') lỗi: {e}")
+        print(f"[Spec] collect_all('{pkg}') lỗi: {e}")
 
 # ═══════════════════════════════════════════════════════════════
-# BUILD (Dạng OneDir - Thư mục)
+# BUILD ONEDIR
 # ═══════════════════════════════════════════════════════════════
 a = Analysis(
     [ENTRY_FILE],
@@ -84,13 +104,13 @@ pyz = PYZ(a.pure)
 
 exe = EXE(
     pyz, a.scripts, [],
-    exclude_binaries=True, # ⭐ BẮT BUỘC CHO OneDir
+    exclude_binaries=True,
     name=APP_NAME,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=False,              # ⭐ Bật nén để giảm dung lượng
-    console=False,         # ⭐ Ẩn CMD
+    upx=False,
+    console=False,
     icon=ICON_FILE if os.path.exists(ICON_FILE) else None,
 )
 

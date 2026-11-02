@@ -433,6 +433,21 @@ PHASE_4_EXTENDED_STEPS = (
     ("click", 450, 417, 2.0, None),
     ("click", 632, 649, 2.0, None),
 )
+# ⭐ v25.5: CẤU HÌNH CÁC MAP PHÓ BẢN
+# Key là tên map đã được chuẩn hóa (bỏ dấu, viết hoa, xoá khoảng trắng)
+PHOBAN_CONFIGS = {
+    "PHOBANTHIENLONGTU": {
+        "name_display": "Phó Bản Thiên Long Tự",
+        "goto_npc_cmd": "@GOTO_10_99_48", # Lệnh gọi chạy đến NPC cổng
+        "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
+        "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
+        "wait_after_goto": 20.0,          # Chờ chạy bộ tới cổng
+        "wait_after_npc": 1.0,            # Chờ menu NPC mở
+        "wait_after_enter": 6.0,          # Chờ load map phó bản
+    },
+    # Tương lai thêm Phó Bản khác ở đây (VD: PHOBANMODUNG, ...)
+}
+
 # ⭐ v22.7: COMMON_PRE = 5 bước setup chung trước khi vào FINAL_STEPS
 PHASE_4_BRANCH_COMMON_PRE = (
     (1199, 114, 1.0),    # 1. Mở mini map
@@ -463,6 +478,8 @@ P4_YELLOW_MIN_RATIO = 0.025
 P4_GREEN_MIN_RATIO = 0.012
 COORD_PHASE_4_CLICK_CHAT_LINE_720 = (632, 649)
 ROI_FIRST_CHAT_LINE_720 = (470, 638, 819, 660)
+# ⭐ v25.5: ROI riêng cho Phó Bản (dòng chat hiển thị thấp hơn)
+ROI_PHOBAN_CHAT_LINE_720 = (462, 682, 819, 708)
 ROI_CURRENT_LOCATION_720 = (1132, 29, 1280, 55)
 ROI_CURRENT_NAME_720 = (1140, 30, 1272, 43)   # ⭐ Đồng bộ ROI để đọc chữ nét hơn
 ROI_CURRENT_COORD_720 = (1135, 41, 1270, 55)  # Chỉ dùng cho Phase 4 Arrival
@@ -3969,6 +3986,75 @@ class TeamManager:
                 
             self._sleep_with_event_pump(poll_interval, event_pump)
 
+    def _execute_phoban_flow(self, client_mode, emu_id, event_pump, train_spot_text, phoban_config):
+        """
+        ⭐ v25.5: Luồng 12 bước riêng cho Phó Bản (Dùng config linh hoạt)
+        """
+        name = phoban_config.get("name_display", "Phó Bản")
+        logging.warning(f"[Phó Bản] 🏯 Bắt đầu luồng 12 bước cho [{name}]. Train spot: {train_spot_text}")
+        
+        # Bước 1: Mở chat
+        self._tap_at_720p(425, 673, client_mode, emu_id)
+        self._sleep_with_event_pump(1.0, event_pump)
+        
+        # Bước 2: Gõ lệnh đến Cổng Phó Bản (Đọc từ config)
+        self._tap_at_720p(76, 555, client_mode, emu_id)
+        self._sleep_with_event_pump(0.3, event_pump)
+        self._type_text(phoban_config["goto_npc_cmd"], client_mode, emu_id)
+        self._sleep_with_event_pump(1.0, event_pump)
+        
+        # Bước 3: Gửi
+        self._tap_at_720p(365, 518, client_mode, emu_id)
+        self._sleep_with_event_pump(0.5, event_pump)
+        
+        # Bước 4: Đóng chat
+        self._tap_at_720p(409, 107, client_mode, emu_id)
+        self._sleep_with_event_pump(0.5, event_pump)
+        
+        # Bước 5: Click link di chuyển đến Cổng
+        self._tap_at_720p(632, 700, client_mode, emu_id)
+        self._sleep_with_event_pump(phoban_config["wait_after_goto"], event_pump)
+        
+        # Bước 6: Mở NPC Cổng Phó Bản (Đọc từ config)
+        self._tap_at_720p(phoban_config["npc_coord"][0], phoban_config["npc_coord"][1], client_mode, emu_id)
+        self._sleep_with_event_pump(phoban_config["wait_after_npc"], event_pump)
+        
+        # Bước 7: Click vào map Phó bản (Đọc từ config)
+        self._tap_at_720p(phoban_config["enter_coord"][0], phoban_config["enter_coord"][1], client_mode, emu_id)
+        self._sleep_with_event_pump(phoban_config["wait_after_enter"], event_pump)
+        
+        # Bước 8: Mở chat (trong Phó bản)
+        self._tap_at_720p(425, 673, client_mode, emu_id)
+        self._sleep_with_event_pump(1.0, event_pump)
+        
+        # Bước 9: Gõ lệnh Train spot đã lưu
+        self._tap_at_720p(76, 555, client_mode, emu_id)
+        self._sleep_with_event_pump(0.3, event_pump)
+        self._type_text(train_spot_text, client_mode, emu_id)
+        self._sleep_with_event_pump(1.0, event_pump)
+        
+        # Bước 10: Gửi
+        self._tap_at_720p(365, 518, client_mode, emu_id)
+        self._sleep_with_event_pump(0.5, event_pump)
+        
+        # Bước 11: Đóng chat
+        self._tap_at_720p(409, 107, client_mode, emu_id)
+        self._sleep_with_event_pump(0.5, event_pump)
+        
+        # Bước 12: Click link di chuyển đến vị trí đánh quái
+        self._tap_at_720p(632, 700, client_mode, emu_id)
+        
+        # Chờ Arrival: Chỉ dùng Case 1 (Đứng yên), bỏ qua Case 3 (Target=None)
+        arrival = self.wait_for_arrival_stuck_only(
+            emulator_id=emu_id, poll_interval=3.0, event_pump=event_pump,
+            target_location=None, click_rescue_coord=(632, 700))
+            
+        if arrival.get('status') == 'ARRIVED':
+            logging.warning(f"[Phó Bản] ✅ Đã đến vị trí train trong {name}!")
+            self.execute_post_arrival_steps(client_mode, emu_id, event_pump)
+            
+        return arrival
+
     def wait_and_click_phase_4(self, client_mode='LDPLAYER', emu_id=None,
                                 event_pump=None,
                                 on_chat_target_found=None,
@@ -4127,7 +4213,40 @@ class TeamManager:
             # ═══════════════════════════════════════════════════════════════
             if step_index == 10:
                 try:
-                    # ⭐ FIX BUG: Đọc chat TRƯỚC để lấy target (bất kể có teleport hay không)
+                    # 1. Ưu tiên đọc Chat bằng ROI Phó Bản để check
+                    phoban_chat_info = self.read_chat_target_location(
+                        emulator_id=emu_id)
+                    
+                    matched_phoban_key = None
+                    if phoban_chat_info:
+                        cur_map_norm = phoban_chat_info.get('map_norm', '').upper()
+                        for key in PHOBAN_CONFIGS.keys():
+                            if map_names_match(cur_map_norm, key, threshold=0.8):
+                                matched_phoban_key = key
+                                break
+                    
+                    # NẾU LÀ PHÓ BẢN -> Chạy luồng 12 bước và KẾT THÚC P4
+                    if matched_phoban_key:
+                        phoban_config = PHOBAN_CONFIGS[matched_phoban_key]
+                        logging.warning(f"[Phase 4] 🏯 Phát hiện MAP PHÓ BẢN: {phoban_config['name_display']}")
+                        
+                        saved_spot = get_train_spot(emu_id) or "@GOTO_1000_84_99"
+                        
+                        # Gọi hàm xử lý Phó Bản
+                        phoban_res = self._execute_phoban_flow(client_mode, emu_id, event_pump, saved_spot, phoban_config)
+                        
+                        if on_arrival_done is not None:
+                            on_arrival_done()  # Tắt P5 bật P6
+                            
+                        # Trả về SUCCESS luôn để kết thúc P4, bỏ qua Bước 11
+                        return {'status': 'SUCCESS', 'phase': 'PHASE_4',
+                                'clicks': clicks, 'clicked_coord': clicks[-1] if clicks else None,
+                                'sell_attempts': sell_attempts, 'sell_success': True,
+                                'extended_count': 10, 'chat_target_location': phoban_chat_info,
+                                'arrival_result': phoban_res, 'post_arrival': None,
+                                'gold_before': money_before_gold, 'gold_after': gold_after}
+
+                    # 2. NẾU KHÔNG PHẢI PHÓ BẢN -> Đọc chat bằng ROI cũ như bình thường
                     chat_info = self.read_chat_target_location(emulator_id=emu_id)
                     if chat_info and chat_info.get('x', -1) != -1:
                         self._current_train_target = {
@@ -4143,7 +4262,7 @@ class TeamManager:
                     else:
                         logging.warning("[Arrival] ⚠️ Không đọc được target từ chat — chỉ dùng Case 1")
 
-                    # Sau đó mới thử teleport (nếu map được hỗ trợ)
+                    # 3. Chạy Teleport (nếu có)
                     branch_info = self._try_phase_4_branch_teleport(
                         client_mode=client_mode, emu_id=emu_id,
                         event_pump=event_pump)
@@ -4151,7 +4270,6 @@ class TeamManager:
                         logging.info(
                             f"[Phase 4 - Ext] ✅ Branch '{branch_info['matched']}' xong")
                         is_teleported = True
-                        # KHÔNG BREAK! Vẫn chạy tiếp Bước 11 để click link
                 except Exception as e:
                     logging.error(f"[P4 Branch] Lỗi: {e}")
 
@@ -4200,8 +4318,14 @@ class TeamManager:
                             on_map_changed(last_loc.get('map_name') or '—')
                         except Exception:
                             pass
-
-                post_arrival = {'status': 'SKIPPED', 'reason': 'DEFERRED_TO_PHASE_2', 'clicks': [], 'count': 0}
+                    
+                    # ⭐ FIX: BẬT AUTO ĐÁNH NGAY KHI VỪA ĐẾN BÃI TRAIN
+                    logging.info("[Phase 4] 🎯 Đã đến bãi, tiến hành bật auto đánh...")
+                    post_arrival = self.execute_post_arrival_steps(
+                        client_mode=client_mode, emu_id=emu_id,
+                        event_pump=event_pump)
+                else:
+                    post_arrival = {'status': 'SKIPPED', 'reason': 'ARRIVAL_FAILED_OR_TIMEOUT', 'clicks': [], 'count': 0}
 
         self._cleanup_debug_screenshots()
         return {'status': 'SUCCESS', 'phase': 'PHASE_4',
