@@ -441,11 +441,83 @@ PHOBAN_CONFIGS = {
         "goto_npc_cmd": "@GOTO_10_99_48", # Lệnh gọi chạy đến NPC cổng
         "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
         "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
-        "wait_after_goto": 20.0,          # Chờ chạy bộ tới cổng
+        "wait_after_goto": 25.0,          # Chờ chạy bộ tới cổng
         "wait_after_npc": 1.0,            # Chờ menu NPC mở
         "wait_after_enter": 6.0,          # Chờ load map phó bản
     },
-    # Tương lai thêm Phó Bản khác ở đây (VD: PHOBANMODUNG, ...)
+    # ══════════════════════════════════════════════════════════════
+    # ⭐ MỚI: PHÓ BẢN QUỶ CỐC
+    # ══════════════════════════════════════════════════════════════
+    "PHOBANQUYCOC": {
+        "name_display": "Phó Bản Quỷ Cốc",
+        "goto_npc_cmd": "@GOTO_16_77_60",   # ⚠️ ĐIỀN — lệnh chạy đến NPC cổng
+        "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
+        "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
+        "wait_after_goto": 25.0,            # Chờ chạy bộ tới cổng (có thể tăng nếu xa)
+        "wait_after_npc": 1.0,              # Chờ menu NPC mở
+        "wait_after_enter": 6.0,            # Chờ load map phó bản
+    },
+    
+    # ══════════════════════════════════════════════════════════════
+    # ⭐ MỚI: PHÓ BẢN MỘ DUNG
+    # ══════════════════════════════════════════════════════════════
+    "PHOBANMODUNG": {
+        "name_display": "Phó Bản Mộ Dung",
+        "goto_npc_cmd": "@GOTO_15_160_26",   # ⚠️ ĐIỀN — lệnh chạy đến NPC cổng
+        "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
+        "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
+        "wait_after_goto": 60.0,
+        "wait_after_npc": 1.0,
+        "wait_after_enter": 6.0,
+    },
+    # ══════════════════════════════════════════════════════════════
+    # ⭐ MỚI: PHÓ BẢN VÕ ĐANG
+    # ══════════════════════════════════════════════════════════════
+    "PHOBANVODANG": {
+        "name_display": "Phó Bản Võ Đang",
+        "goto_npc_cmd": "@GOTO_14_100_41",   # ⚠️ ĐIỀN — lệnh chạy đến NPC cổng
+        "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
+        "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
+        "wait_after_goto": 60.0,
+        "wait_after_npc": 1.0,
+        "wait_after_enter": 6.0,
+    },
+        # ══════════════════════════════════════════════════════════════
+    # ⭐ MỚI: PHÓ BẢN VÕ ĐANG
+    # ══════════════════════════════════════════════════════════════
+    "PHOBANVODANG": {
+        "name_display": "Phó Bản Võ Đang",
+        "goto_npc_cmd": "@GOTO_14_100_41",   # ⚠️ ĐIỀN — lệnh chạy đến NPC cổng
+        "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
+        "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
+        "wait_after_goto": 60.0,
+        "wait_after_npc": 1.0,
+        "wait_after_enter": 6.0,
+    },        
+    # ══════════════════════════════════════════════════════════════
+    # ⭐ MỚI: PHÓ BẢN ĐƯỜNG MÔN
+    # ══════════════════════════════════════════════════════════════
+    "PHOBANDUONGMON": {
+        "name_display": "Phó Bản Đường Môn",
+        "goto_npc_cmd": "@GOTO_17_151_37",   # ⚠️ ĐIỀN — lệnh chạy đến NPC cổng
+        "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
+        "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
+        "wait_after_goto": 60.0,
+        "wait_after_npc": 1.0,
+        "wait_after_enter": 6.0,
+    },
+    # ══════════════════════════════════════════════════════════════
+    # ⭐ MỚI: PHÓ BẢN LĂNG BA ĐỘNG
+    # ══════════════════════════════════════════════════════════════
+    "PHOBANLANGBADONG": {
+        "name_display": "Phó Bản Lăng Ba Động",
+        "goto_npc_cmd": "@GOTO_11_44_66",   # ⚠️ ĐIỀN — lệnh chạy đến NPC cổng
+        "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
+        "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
+        "wait_after_goto": 60.0,
+        "wait_after_npc": 1.0,
+        "wait_after_enter": 6.0,
+    },
 }
 
 # ⭐ v22.7: COMMON_PRE = 5 bước setup chung trước khi vào FINAL_STEPS
@@ -815,6 +887,38 @@ def imwrite_unicode(full_path, image):
         return True, None
     except Exception as e:
         return False, str(e)
+
+
+# ====================================================================
+# ⭐ v25.7: CLEAR SCREENSHOTS FOLDER — gọi khi đăng nhập thành công
+# ====================================================================
+def clear_all_screenshots():
+    """
+    Xóa TOÀN BỘ file trong thư mục screenshots/ (giữ thư mục).
+    Mục đích: Giảm dung lượng tool sau nhiều phiên chạy.
+    Gọi từ gui.py ngay sau khi MainWindow khởi tạo thành công.
+    """
+    try:
+        if not os.path.isdir(LOCATION_DEBUG_DIR):
+            return
+        deleted_count = 0
+        total_size = 0
+        for f in glob.glob(os.path.join(LOCATION_DEBUG_DIR, "*")):
+            if os.path.isfile(f):
+                try:
+                    total_size += os.path.getsize(f)
+                    os.remove(f)
+                    deleted_count += 1
+                except Exception:
+                    pass
+        if deleted_count > 0:
+            size_mb = total_size / (1024 * 1024)
+            logging.info(
+                f"[Cleanup] 🗑️ Đã xóa {deleted_count} file trong "
+                f"screenshots ({size_mb:.2f} MB)")
+    except Exception as e:
+        logging.warning(f"[Cleanup] Lỗi xóa screenshots: {e}")
+# ============================================================
 
 
 # ====================================================================
@@ -3844,7 +3948,7 @@ class TeamManager:
         return {'status': 'SUCCESS', 'clicks': clicks_done,
                 'count': len(clicks_done)}
 
-    def wait_for_arrival_stuck_only(self, emulator_id=None, poll_interval=3.0, event_pump=None, target_location=None, click_rescue_coord=(632, 649)):
+    def wait_for_arrival_stuck_only(self, emulator_id=None, poll_interval=3.0, event_pump=None, target_location=None, click_rescue_coord=(632, 649), stuck_threshold=3, max_wait=1000.0, check_daily_rescue=True):
         attempt_count = 0
         last_stuck_coord = None
         stuck_count = 0
@@ -3854,11 +3958,11 @@ class TeamManager:
         daily_rescue_start_time = None
         check_60s_done = False
         
+        start_wait_time = time.time()
         STUCK_COUNT_THRESHOLD_OCR_FAIL = 4
         STUCK_COUNT_THRESHOLD_AFTER_CLICK = 2
-        # ⭐ FIX: Đứng yên 4 lần liên tiếp mới chốt (0, 1, 2, 3) 
-        # Giúp P56 có thời gian dọn popup trước khi kết luận
-        STUCK_COUNT_THRESHOLD_NORMAL = 3
+        # ⭐ v25.6: Cho phép override từ ngoài (Phó Bản dùng 2, Map Thường dùng 3)
+        STUCK_COUNT_THRESHOLD_NORMAL = stuck_threshold
         
         # Lấy tọa độ và Map đích từ target_location (nếu có)
         target_x = target_location.get('x', -1) if target_location else -1
@@ -3869,6 +3973,10 @@ class TeamManager:
             if is_global_stop(): return {'status': 'STOPPED', 'stuck_count': stuck_count}
             if is_hijacked(): return {'status': 'HIJACKED', 'stuck_count': stuck_count}
             if is_disconnected(emulator_id): return {'status': 'DISCONNECTED', 'stuck_count': stuck_count}
+            
+            if max_wait is not None and time.time() - start_wait_time > max_wait:
+                logging.warning(f"[Arrival] ⏱️ Timeout {max_wait}s — trả về TIMEOUT")
+                return {'status': 'TIMEOUT', 'stuck_count': stuck_count, 'last_current_location': None}
             
             attempt_count += 1
             frame_bgr = self.adb_ctrl.screencap(emulator_id) if self.adb_ctrl else None
@@ -3884,7 +3992,8 @@ class TeamManager:
                 cur_map_norm = cur.get('map_norm', '')
                 is_at_daily = self._is_dai_ly_text(cur_map_norm)
 
-                if not check_60s_done:
+                # ⭐ v25.6: Phó Bản có thể tắt check daily rescue
+                if not check_60s_done and check_daily_rescue:
                     if is_at_daily:
                         if daily_rescue_start_time is None:
                             daily_rescue_start_time = time.time()
@@ -4013,7 +4122,18 @@ class TeamManager:
         
         # Bước 5: Click link di chuyển đến Cổng
         self._tap_at_720p(632, 700, client_mode, emu_id)
-        self._sleep_with_event_pump(phoban_config["wait_after_goto"], event_pump)
+        # ⭐ v25.6: Chờ 5s lấy đà, rồi Stuck Detection thay vì Sleep cố định
+        self._sleep_with_event_pump(5.0, event_pump)
+        logging.info(f"[Phó Bản] 🏃 Chạy tới NPC cổng — Stuck Detection (threshold=2)...")
+        arrival_npc = self.wait_for_arrival_stuck_only(
+            emulator_id=emu_id, poll_interval=2.0, event_pump=event_pump,
+            target_location=None, click_rescue_coord=(632, 700),
+            stuck_threshold=2,
+            max_wait=phoban_config.get("wait_after_goto", 60.0),
+            check_daily_rescue=False)
+        if arrival_npc.get('status') in ('STOPPED', 'HIJACKED', 'DISCONNECTED'):
+            return arrival_npc
+        logging.info(f"[Phó Bản] ✅ Đã tới NPC cổng (status={arrival_npc.get('status')})")
         
         # Bước 6: Mở NPC Cổng Phó Bản (Đọc từ config)
         self._tap_at_720p(phoban_config["npc_coord"][0], phoban_config["npc_coord"][1], client_mode, emu_id)
@@ -4043,11 +4163,15 @@ class TeamManager:
         
         # Bước 12: Click link di chuyển đến vị trí đánh quái
         self._tap_at_720p(632, 700, client_mode, emu_id)
-        
-        # Chờ Arrival: Chỉ dùng Case 1 (Đứng yên), bỏ qua Case 3 (Target=None)
+        # ⭐ v25.6: Chờ 5s lấy đà, rồi Stuck Detection (threshold=2, KHÔNG timeout)
+        self._sleep_with_event_pump(5.0, event_pump)
+        logging.info(f"[Phó Bản] 🏃 Chạy tới bãi train — Stuck Detection (threshold=2, no timeout)...")
         arrival = self.wait_for_arrival_stuck_only(
             emulator_id=emu_id, poll_interval=3.0, event_pump=event_pump,
-            target_location=None, click_rescue_coord=(632, 700))
+            target_location=None, click_rescue_coord=(632, 700),
+            stuck_threshold=2,
+            max_wait=None,
+            check_daily_rescue=False)
             
         if arrival.get('status') == 'ARRIVED':
             logging.warning(f"[Phó Bản] ✅ Đã đến vị trí train trong {name}!")

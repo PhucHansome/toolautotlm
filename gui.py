@@ -43,6 +43,7 @@ from team_manager import (
     set_hijack, is_hijacked, clear_hijack,   # ⭐ v23.35
     set_disconnect, is_disconnected, clear_disconnect, # ⭐ FIX: Import hàm xử lý mất kết nối
     set_train_spot, get_train_spot, has_train_spot, clear_train_spot, # ⭐ v25.3
+    clear_all_screenshots,   # ⭐ v25.7
 )
 
 from PyQt5.QtGui import QPainter, QPen, QColor, QFont
@@ -2604,6 +2605,9 @@ class MainWindow(QMainWindow):
         self._ver_thread = VersionCheckThread(APP_VERSION)
         self._ver_thread.force_update_signal.connect(self._on_force_update)
         self._ver_thread.start()
+        
+        # ⭐ v25.7: Xóa screenshots khi đăng nhập thành công (giảm dung lượng)
+        clear_all_screenshots()
         
         QTimer.singleShot(200, self.refresh_emulators)
 
