@@ -326,6 +326,11 @@ COORD_BTN_CHAT_DROPDOWN_AIRPLANE_720 = (38, 520)
 COORD_BTN_CHAT_SEND_720 = (362, 520)
 COORD_BTN_CHAT_CLOSE_POPUP_CHAT_720 = (410, 108)
 COORD_BTN_CHAT_TURNON_TAB_QUANDOAN_720 = (762, 615)
+COORD_BTN_CHAT_DROPDOWN_DETAIL_THEGI_720 = (115, 351)
+
+ROI_TAO_DOI_720 = (98, 348, 138, 361)
+ROI_TEAM_FLAGS_720 = (195, 231, 234, 442)
+TEMPLATE_TAO_DOI_PATH = os.path.join("assets", "tao_doi_icon.png")
 
 ROI_AUTO_BUTTON_720 = (1180, 140, 1260, 210)
 COORD_INVENTORY_ACTION_720 = (1240, 352)
@@ -481,19 +486,7 @@ PHOBAN_CONFIGS = {
         "wait_after_goto": 60.0,
         "wait_after_npc": 1.0,
         "wait_after_enter": 6.0,
-    },
-        # ══════════════════════════════════════════════════════════════
-    # ⭐ MỚI: PHÓ BẢN VÕ ĐANG
-    # ══════════════════════════════════════════════════════════════
-    "PHOBANVODANG": {
-        "name_display": "Phó Bản Võ Đang",
-        "goto_npc_cmd": "@GOTO_14_100_41",   # ⚠️ ĐIỀN — lệnh chạy đến NPC cổng
-        "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
-        "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
-        "wait_after_goto": 60.0,
-        "wait_after_npc": 1.0,
-        "wait_after_enter": 6.0,
-    },        
+    },     
     # ══════════════════════════════════════════════════════════════
     # ⭐ MỚI: PHÓ BẢN ĐƯỜNG MÔN
     # ══════════════════════════════════════════════════════════════
@@ -512,6 +505,18 @@ PHOBAN_CONFIGS = {
     "PHOBANLANGBADONG": {
         "name_display": "Phó Bản Lăng Ba Động",
         "goto_npc_cmd": "@GOTO_11_44_66",   # ⚠️ ĐIỀN — lệnh chạy đến NPC cổng
+        "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
+        "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
+        "wait_after_goto": 60.0,
+        "wait_after_npc": 1.0,
+        "wait_after_enter": 6.0,
+    },
+    # ══════════════════════════════════════════════════════════════
+    # ⭐ MỚI: PHÓ BẢN ĐÀO HOA
+    # ══════════════════════════════════════════════════════════════
+    "PHOBANDAOHOA": {
+        "name_display": "Phó Bản Đào Hoa",
+        "goto_npc_cmd": "@GOTO_18_234_184",   # ⚠️ ĐIỀN — lệnh chạy đến NPC cổng
         "npc_coord": (844, 478),          # Tọa độ click NPC mở menu
         "enter_coord": (450, 417),        # Tọa độ click vào cửa phó bản
         "wait_after_goto": 60.0,
@@ -949,6 +954,9 @@ UI_ELEMENTS = {
     "chat_detail_quandoan": {"label": "Chi tiết Chat QĐ",
                              "coord_720": COORD_BTN_CHAT_DROPDOWN_DETAIL_QUANDOAN_720,
                              "coord_1080": None, "bounds": None},
+    "chat_detail_thegi": {"label": "Chi tiết Chat Thế Giới",
+                          "coord_720": COORD_BTN_CHAT_DROPDOWN_DETAIL_THEGI_720,
+                          "coord_1080": None, "bounds": None},
     "chat_airplane": {"label": "Biểu tượng Máy bay",
                       "coord_720": COORD_BTN_CHAT_DROPDOWN_AIRPLANE_720,
                       "coord_1080": None, "bounds": None},
@@ -2724,6 +2732,90 @@ class TeamManager:
     def click_chat_dropdown_detail_quandoan(self, client_mode='LDPLAYER',
                                              emu_id=None, frame_bgr=None):
         return self._click_element("chat_detail_quandoan", client_mode, emu_id)
+
+    def click_chat_dropdown_detail_thegi(self, client_mode='LDPLAYER',
+                                          emu_id=None, frame_bgr=None):
+        return self._click_element("chat_detail_thegi", client_mode, emu_id)
+
+    def detect_tao_doi(self, frame_bgr):
+        """Dùng Template Matching kiểm tra xem có chữ 'Tạo đội' không"""
+        frame_bgr = self._normalize_to_720p(frame_bgr)
+        if frame_bgr is None:
+            return False
+        x1, y1, x2, y2 = ROI_TAO_DOI_720
+        roi = frame_bgr[y1:y2, x1:x2]
+        if roi.size == 0:
+            return False
+        gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+        tmpl_path = self._resolve_asset_path(TEMPLATE_TAO_DOI_PATH)
+        if not os.path.exists(tmpl_path):
+            logging.warning(f"[Team] ⚠️ Không có template: {TEMPLATE_TAO_DOI_PATH} → bỏ qua check Tạo Đội")
+            return False
+        score, _ = self._match_icon(gray, tmpl_path, (0.9, 0.95, 1.0, 1.05, 1.1))
+        return score >= 0.7
+
+    def count_team_flags(self, frame_bgr):
+        """Đếm số ô hình thoi (cờ) trong đội dựa vào viền màu vàng"""
+        frame_bgr = self._normalize_to_720p(frame_bgr)
+        if frame_bgr is None:
+            return 0
+        x1, y1, x2, y2 = ROI_TEAM_FLAGS_720
+        roi = frame_bgr[y1:y2, x1:x2]
+        if roi.size == 0:
+            return 0
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        lower_yellow = np.array([15, 100, 100])
+        upper_yellow = np.array([40, 255, 255])
+        mask = cv2.inRange(hsv, lower_yellow, upper_yellow)
+        kernel = np.ones((3, 3), np.uint8)
+        mask = cv2.dilate(mask, kernel, iterations=1)
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        count = 0
+        for c in contours:
+            area = cv2.contourArea(c)
+            if 100 < area < 2000:
+                count += 1
+        return count
+
+    def execute_invite_team_14_steps(self, client_mode='LDPLAYER', emu_id=None, event_pump=None):
+        """Chạy đúng 14 bước kêu gọi lên kênh Thế Giới"""
+        logging.info("🤝 [Mời Team] Bắt đầu 14 bước kêu gọi Kênh Thế Giới...")
+        steps = [
+            ("click", 425, 675, 0.7),
+            ("click", 127, 521, 0.7),
+            ("click", 115, 351, 0.7),
+            ("click", 77,  558, 1.0),
+            ("type",  77,  558, 1.0, "Dai Vang AE oi MTD"),
+            ("click", 38,  520, 0.7),
+            ("click", 38,  520, 0.7),
+            ("click", 38,  520, 0.7),
+            ("click", 38,  520, 0.7),
+            ("click", 362, 520, 0.7),
+            ("click", 127, 521, 0.7),
+            ("click", 128, 490, 0.7),
+            ("click", 410, 108, 0.7),
+            ("click", 762, 615, 0.0),
+        ]
+        for step_data in steps:
+            if is_global_stop(): return
+            action = step_data[0]
+            cx = step_data[1]
+            cy = step_data[2]
+            delay = step_data[3]
+            text = step_data[4] if len(step_data) > 4 else None
+
+            if action == "click":
+                self._tap_at_720p(cx, cy, client_mode, emu_id)
+            elif action == "type":
+                self._tap_at_720p(cx, cy, client_mode, emu_id) # Click ô chat
+                if delay > 0:
+                    self._sleep_with_event_pump(0.3, event_pump)
+                if text:
+                    self._type_text(text, client_mode, emu_id) # Gõ chữ
+
+            if delay > 0:
+                self._sleep_with_event_pump(delay, event_pump)
+        logging.info("✅ [Mời Team] Hoàn tất 14 bước.")
     def click_chat_click_airplane(self, client_mode='LDPLAYER', emu_id=None,
                                    frame_bgr=None):
         return self._click_element("chat_airplane", client_mode, emu_id)

@@ -975,6 +975,11 @@ class AutoRunnerThread(QThread):
         self._emit_cycle(start_elapsed, total_seconds)
         self.train_state_signal.emit(self.emu_id, True)
         
+        from team_manager import TeamManager
+        tm = TeamManager(adb_ctrl=self.adb)
+        last_team_check = time.time()
+        is_first_team_check = True  # ⭐ Cờ đánh dấu lần check đầu tiên
+
         while time.time() - start < total_seconds:
             if self._should_stop():
                 self.train_state_signal.emit(self.emu_id, False)
@@ -982,6 +987,69 @@ class AutoRunnerThread(QThread):
             if is_hijacked(self.emu_id):
                 self.train_state_signal.emit(self.emu_id, False)
                 return False
+                
+            # ⭐ CHECK TEAM (Lần đầu 20s, các lần sau 60s)
+            check_interval = 20.0 if is_first_team_check else 60.0
+            if time.time() - last_team_check >= check_interval:
+                last_team_check = time.time()  # ⭐ Fix: Cập nhật ở đây để không spam log
+                is_first_team_check = False
+                
+                # ⭐ GUARD CLAUSE: Chỉ mời đội nếu còn > 75s (để đủ thời gian mời + chờ 60s)
+                remaining_time = total_seconds - (time.time() - start)
+                if remaining_time > 75.0:
+                    self._log("👁️ [Team Check] Bắt đầu kiểm tra đội hình...", "INFO")
+                    t0 = time.time()
+                    try:
+                        # ⭐ 1. CHUYỂN SANG TAB ĐỘI NGŨ
+                        tm._tap_at_720p(128, 220, 'LDPLAYER', self.emu_id)
+                        if not self._sleep(0.5): return False # Chờ UI load
+                        
+                        # ⭐ 2. CHỤP ẢNH & CHECK
+                        frame = self._capture()
+                        if frame is not None:
+                            # Check Tạo Đội (Template Matching)
+                            has_tao_doi = tm.detect_tao_doi(frame)
+                            if has_tao_doi:
+                                self._log("🤝 Phát hiện chưa có Đội (Tạo đội) → Click tạo đội", "ACTION")
+                                tm._tap_at_720p(116, 333, 'LDPLAYER', self.emu_id)
+                                if not self._sleep(2.0): return False
+                                frame = self._capture() # Chụp lại frame mới sau khi tạo đội
+                            
+                            # Check số cờ
+                            if frame is not None:
+                                flag_count = tm.count_team_flags(frame)
+                                self._log(f"👁️ [Team Check] Đếm được {flag_count}/6 cờ.", "INFO")
+                                
+                                if flag_count < 6:
+                                    self._log(f"🤝 Đội chỉ có {flag_count}/6 người → Bắt đầu kêu gọi!", "ACTION")
+                                    tm.execute_invite_team_14_steps('LDPLAYER', self.emu_id)
+                                    
+                                    # Chờ 60s sau khi mời (Có thể ngắt ngang nếu bấm SELL/PAUSE)
+                                    self._log("⏳ Chờ 60s cho người vào đội (Có thể ngắt nếu bấm SELL/Pause)...", "INFO")
+                                    wait_end = time.time() + 60.0
+                                    while time.time() < wait_end:
+                                        if self._should_stop(): return False
+                                        if self.force_sell:
+                                            self._log("⚡ Đã nhận lệnh SELL trong lúc chờ mời đội → Dừng chờ!", "WARNING")
+                                            break
+                                        if self.is_paused:
+                                            self._log("⏸️ Đã nhận lệnh PAUSE trong lúc chờ mời đội → Dừng chờ!", "WARNING")
+                                            break
+                                        time.sleep(1.0)
+                    except Exception as e:
+                        self._log(f"⚠️ Lỗi check team: {e}", "WARNING")
+                    finally:
+                        # ⭐ 3. LUÔN GIỮ Ở TAB ĐỘI NGŨ (Dù thành công hay lỗi)
+                        try: 
+                            tm._tap_at_720p(128, 220, 'LDPLAYER', self.emu_id)
+                            self._sleep(0.5)
+                        except: pass
+                    
+                    # Bù thời gian đã dùng để check team vào Countdown Train
+                    start += (time.time() - t0)
+                    self._log("👁️ [Team Check] Hoàn tất kiểm tra.", "INFO")
+                else:
+                    self._log(f"⏭️ Còn {int(remaining_time)}s là hết giờ Train → Bỏ qua mời đội, ưu tiên về bán đồ.", "INFO")
                 
             # ⭐ FIX CASE 2: Xử lý Disconnect trong lúc Train
             if is_disconnected(self.emu_id):
@@ -4326,6 +4394,16 @@ class MainWindow(QMainWindow):
         if worker is None:
             return
         worker.stop()
+        
+        # ⭐ v25.7: Clear train_spot_text khi Stop
+        # → Lần Play sau sẽ chạy P2 chu kỳ 1, đọc lại vị trí MỚI từ UI
+        try:
+            clear_train_spot(emu_id=emulator_id)
+            logging.info(
+                f"[Stop] 🗑️ Đã xóa train_spot_text của {emulator_id} "
+                f"(Play lại sẽ lưu vị trí mới từ UI)")
+        except Exception as e:
+            logging.warning(f"[Stop] Lỗi clear train_spot: {e}")
 
     def _on_train_state_changed(self, emu_id, is_training):
         pause_btn = self.table_pause_buttons.get(emu_id)
@@ -4375,6 +4453,48 @@ class MainWindow(QMainWindow):
             self._set_status_for_emu(emu_id, "⏸️ Tạm dừng (thao tác)", "#F59E0B")
         else:
             self._show_overlay(emu_id)
+            
+            # ⭐ v25.8 (Option B): BƯỚC 1 — Cập nhật config MỚI từ UI
+            # → P2 cycle 1 sẽ dùng Map+Bãi mới nếu user đã đổi trong lúc Pause
+            try:
+                mode = self.account_modes.get(emu_id, "stay")
+                use_train_ui = (mode == "goto")
+                cycle_min = self.account_cycles.get(emu_id, DEFAULT_CYCLE_MINUTES)
+                
+                new_config = self.get_current_config(
+                    use_train_ui=use_train_ui, cycle_min=cycle_min, emu_id=emu_id)
+                new_config['_running_acc_count'] = max(len(self.auto_workers), 1)
+                if use_train_ui:
+                    new_config['start_with_phase_7'] = True
+                
+                # So sánh config cũ vs mới (chỉ log khi có thay đổi)
+                old_spot = (worker.config.get('phase7_goto_command') or 
+                           worker.config.get('goto_command') or '—')
+                new_spot = (new_config.get('phase7_goto_command') or 
+                           new_config.get('goto_command') or '—')
+                
+                worker.config = new_config
+                
+                if old_spot != new_spot:
+                    logging.warning(
+                        f"[Resume] 🔄 Config ĐÃ ĐỔI cho {emu_id}: "
+                        f"{old_spot} → {new_spot}")
+                else:
+                    logging.info(
+                        f"[Resume] 🔄 Cập nhật config cho {emu_id} "
+                        f"(spot không đổi: {new_spot})")
+            except Exception as e:
+                logging.warning(f"[Resume] Lỗi cập nhật config: {e}")
+            
+            # ⭐ v25.8 (Option B): BƯỚC 2 — Clear train_spot
+            # → P2 cycle 1 sẽ chạy lại (12 bước) và dùng config MỚI
+            try:
+                clear_train_spot(emu_id=emu_id)
+                logging.info(
+                    f"[Resume] 🗑️ Clear train_spot → P2 sẽ đọc từ config mới")
+            except Exception:
+                pass
+            
             try:
                 hwnd = (self.ld_hwnd_cache.get(emu_id) or self.ld_saved_hwnds.get(emu_id))
                 if hwnd:
