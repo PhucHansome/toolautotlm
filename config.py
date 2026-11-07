@@ -4,7 +4,7 @@ Tọa độ được đo đạc chính xác trên giả lập LDPlayer tỷ lệ
 """
 
 APP_TITLE = "ThanlongMobile Auto"
-APP_VERSION = "2.4.0"
+APP_VERSION = "2.4.1"
 
 # Cấu hình danh mục Map và quy tắc phân loại vị trí bán đồ Lạc Dương
 MAP_CONFIGS = {
@@ -329,7 +329,7 @@ CYCLE_JITTER_ENABLED = True
 CYCLE_JITTER_PCT     = 0.10
 
 # Session check interval (giây)
-SESSION_CHECK_INTERVAL = 10   # 3 phút
+SESSION_CHECK_INTERVAL = 180   # 3 phút
 
 # ⭐ v24.30: URL đăng ký tài khoản — hiển thị trên popup login
 # Đổi URL này thành trang đăng ký thực tế của bạn

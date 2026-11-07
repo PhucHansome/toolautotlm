@@ -75,6 +75,7 @@ def clear_hijack(emu_id=None):
 _stop_all = {'stop': False}      # Sentinel cho "stop all"
 _stop_lock = _threading.Lock()
 _thread_local = _threading.local()
+_clipboard_lock = _threading.Lock() # ⭐ THÊM: Khóa chống tranh chấp Clipboard
 
 
 def set_current_emu(emu_id):
@@ -223,17 +224,32 @@ def _to_short_path(path):
 
 if OCR_AVAILABLE:
     import sys
-    # ⭐ TỰ ĐỘNG LẤY THƯ MỤC CHỨA FILE .EXE (Chuẩn 100% - Không lo đường dẫn cứng)
+    # ⭐ FIX: Tìm kiếm cả trong thư mục gốc và thư mục _internal (PyInstaller mới)
+    _candidates_dirs = []
+    
     if getattr(sys, 'frozen', False):
-        BASE_DIR = os.path.dirname(sys.executable)
+        # Thư mục chứa file .exe
+        _exe_dir = os.path.dirname(sys.executable)
+        _candidates_dirs.append(_exe_dir)
+        
+        # Thư mục _internal (dành cho PyInstaller >= 6.0)
+        _meipass_dir = getattr(sys, '_MEIPASS', None)
+        if _meipass_dir and _meipass_dir != _exe_dir:
+            _candidates_dirs.append(_meipass_dir)
     else:
-        BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+        # Chạy file .py
+        _candidates_dirs.append(os.path.dirname(os.path.abspath(__file__)))
 
-    _TESSERACT_CANDIDATES = [
-        os.path.join(BASE_DIR, "tesseract_bin", "tesseract.exe"),
+    _TESSERACT_CANDIDATES = []
+    # Tìm trong các thư mục của Tool trước
+    for d in _candidates_dirs:
+        _TESSERACT_CANDIDATES.append(os.path.join(d, "tesseract_bin", "tesseract.exe"))
+        
+    # Dự phòng: Cài đặt mặc định trên Windows
+    _TESSERACT_CANDIDATES.extend([
         r"C:\Program Files\Tesseract-OCR\tesseract.exe",
         r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
-    ]
+    ])
 
     _TESSERACT_EXE_PATH = None
     for _cand in _TESSERACT_CANDIDATES:
@@ -431,7 +447,7 @@ PHASE_4_EXTENDED_STEPS = (
     ("paste", 76, 555, 1.0, "@GOTO_2_291_171"),
     ("click", 365, 518, 0.5, None),
     ("click", 409, 107, 0.5, None),
-    ("click", 632, 700, 20.0, None),   # ⭐ v24.28: 16.0 → 20.0
+    ("click", 632, 700, 0.0, None),    # ⭐ Chuyển sang dùng Stuck Detection
     ("click", 844, 478, 2.0, None),
     ("click", 450, 417, 2.0, None),
     ("click", 450, 417, 2.0, None),
@@ -529,7 +545,7 @@ PHOBAN_CONFIGS = {
 PHASE_4_BRANCH_COMMON_PRE = (
     (1199, 114, 1.0),    # 1. Mở mini map
     (969, 251, 1.0),     # 2. Mở nội dung NPC
-    (970, 381, 26.0),    # 3. Click trạm trên map (chờ 26s load)
+    (970, 381, 0.0),     # 3. Click trạm trên map (Sẽ dùng Stuck Detection)
     (1096, 118, 1.0),    # 4. Tắt popup thông báo
     (843, 479, 1.0),     # 5. Mở hội thoại
 )
@@ -572,15 +588,15 @@ ROI_PHASE_5_POPUP_720     = (468, 238, 812, 482)
 ROI_DISCONNECT_POPUP_720 = (468, 237, 811, 482)
 COORD_DISCONNECT_CONFIRM_720 = (569, 447)
 TEMPLATE_DISCONNECT_PATH = os.path.join("assets", "disconnect_popup.png")
-DISCONNECT_MATCH_THRESHOLD = 0.75 # ⭐ Tăng từ 0.60 lên 0.75 để tránh nhận diện nhầm các popup khác
+DISCONNECT_MATCH_THRESHOLD = 0.90 # ⭐ Tăng lên 0.90 để chống nhận diện nhầm (False Positive)
 
 # ⭐ v23.14: Template matching cho Phase 5 (3 template)
 TEMPLATE_PHASE5_CONFIRM_PATH = os.path.join("assets", "phase5_btn_confirm.png")
 TEMPLATE_PHASE5_CANCEL_PATH  = os.path.join("assets", "phase5_btn_cancel.png")
 TEMPLATE_PHASE5_TITLE_PATH   = os.path.join("assets", "phase5_title_chu_y.png")  # ⭐ MỚI
 
-PHASE_5_MATCH_THRESHOLD      = 0.68    # ⭐ FIX: 0.50 → 0.68 (tránh false positive trên ROI)
-PHASE_5_TITLE_THRESHOLD      = 0.68    # ⭐ FIX: 0.50 → 0.68
+PHASE_5_MATCH_THRESHOLD      = 0.60    # Hạ xuống 0.60 để dễ nhận diện nút
+PHASE_5_TITLE_THRESHOLD      = 0.60    # ⭐ Hạ xuống 0.60 để nhận diện được Title (log đang báo 0.662)
 PHASE_5_SAVE_DEBUG_MATCH     = True    # ⭐ Lưu ảnh debug match để kiểm tra
 PHASE_5_MATCH_SCALES         = tuple(np.linspace(0.85, 1.15, 6))
 COORD_PHASE_5_CONFIRM_720 = (582, 445)
@@ -638,7 +654,7 @@ PHASE_6_STEPS = (
     ("click", 737, 433, 5.0, None),
     ("click", 761, 615, 2.0, None),
     ("click", 855, 678, 8.0, None),
-    ("click", 628, 696, 25.0, None),
+    ("click", 628, 696, 0.0, None),     # ⭐ Chuyển sang Stuck Detection
 )
 
 # ⭐ v25.3: PHASE 6 flow 14 BƯỚC — dùng khi ĐÃ có train_spot_text (chết trong lúc cày)
@@ -660,7 +676,7 @@ PHASE_6_STEPS_WITH_TRAIN = (
     ("click", 737, 433, 5.0, None),              # 11. NPC hồi sinh
     ("click", 761, 615, 2.0, None),              # 12.
     ("click", 855, 678, 8.0, None),              # 13.
-    ("click", 628, 696, 25.0, None),             # 14. Chạy bộ
+    ("click", 628, 696, 0.0, None),              # 14. Chạy bộ (Stuck Detection)
 )
 
 # ⭐ Cắt bỏ nền cây xanh (y1: 22→26) và chữ "L" bên phải (x2: 180→155)
@@ -1238,25 +1254,39 @@ class TeamManager:
         LDPlayer phải bật "Shared Clipboard" trong Settings.
         Trả về text đọc được hoặc None nếu fail.
         """
-        KEYCODE_A = 29
-        KEYCODE_C = 31
-        if not self._adb_send_ctrl_combo(emu_id, KEYCODE_A):
+        # ⭐ FIX: Khóa để các acc không giẫm đạp lên nhau khi dùng Clipboard
+        with _clipboard_lock:
+            KEYCODE_A = 29
+            KEYCODE_C = 31
+            
+            try:
+                import pyperclip
+                # 1. Xóa trắng Clipboard hiện tại để tránh đọc nhầm dữ liệu cũ
+                pyperclip.copy("")
+            except Exception:
+                pass
+            
+            # 2. Gửi lệnh copy
+            if not self._adb_send_ctrl_combo(emu_id, KEYCODE_A):
+                return None
+            time.sleep(0.15)
+            if not self._adb_send_ctrl_combo(emu_id, KEYCODE_C):
+                return None
+            
+            # 3. Chờ LDPlayer đồng bộ (tăng thời gian chờ lên một chút cho an toàn)
+            time.sleep(wait_after + 0.2)
+            
+            # 4. Đọc kết quả
+            try:
+                text = pyperclip.paste()
+                if text:
+                    return str(text).strip()
+            except ImportError:
+                logging.warning(
+                    "[Clipboard] pyperclip chưa cài — pip install pyperclip")
+            except Exception as e:
+                logging.debug(f"[Clipboard] Lỗi đọc: {e}")
             return None
-        time.sleep(0.15)
-        if not self._adb_send_ctrl_combo(emu_id, KEYCODE_C):
-            return None
-        time.sleep(wait_after)   # Chờ LDPlayer sync sang host clipboard
-        try:
-            import pyperclip
-            text = pyperclip.paste()
-            if text:
-                return str(text).strip()
-        except ImportError:
-            logging.warning(
-                "[Clipboard] pyperclip chưa cài — pip install pyperclip")
-        except Exception as e:
-            logging.debug(f"[Clipboard] Lỗi đọc: {e}")
-        return None
 
     # ⭐ v25.3: Ctrl+A/C helpers — dùng cho P2 chu kỳ 1
     def _adb_send_ctrl_combo(self, emu_id, keycode):
@@ -1593,19 +1623,33 @@ class TeamManager:
                 f"  cancel : {'✓' if has_cancel  else '✗'} ({TEMPLATE_PHASE5_CANCEL_PATH})")
             return self._detect_phase_5_patch_fallback(frame_bgr, result)
 
-        gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+        # ⭐ CẮT ROI TRƯỚC KHI XỬ LÝ ĐỂ TỐI ƯU CPU
+        x1, y1, x2, y2 = ROI_PHASE_5_POPUP_720
+        x1 = max(0, x1); y1 = max(0, y1)
+        x2 = min(1280, x2); y2 = min(720, y2)
+        if x2 <= x1 or y2 <= y1:
+            return result
+        roi = frame_bgr[y1:y2, x1:x2]
+        if roi.size == 0:
+            return result
+        ox, oy = x1, y1
+
+        gray_roi = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
 
         # ── BƯỚC 1: Match TITLE trước (nếu có file template title) ──
         if has_title:
             s_title, c_title = self._match_icon(
-                gray, title_tmpl, PHASE_5_MATCH_SCALES)
+                gray_roi, title_tmpl, PHASE_5_MATCH_SCALES)
             result['title_score'] = float(s_title)
             result['title_ok'] = s_title >= PHASE_5_TITLE_THRESHOLD
+            
+            # Cộng offset để trả về tọa độ tuyệt đối trên frame gốc
+            if c_title:
+                c_title = (c_title[0] + ox, c_title[1] + oy)
             result['title_info'] = {'score': s_title, 'center': c_title}
 
             # ⭐ Nếu title KHÔNG match "Chú ý" → skip toàn bộ
             if not result['title_ok']:
-                # ⭐ TẠM THỜI NÂNG LÊN WARNING ĐỂ DEBUG
                 logging.warning(
                     f"[P5 Debug] ✗ Title không match "
                     f"({s_title:.3f} < {PHASE_5_TITLE_THRESHOLD}) "
@@ -1619,9 +1663,15 @@ class TeamManager:
 
         # ── BƯỚC 2: Match 2 nút (title đã match hoặc không có title) ──
         s_confirm, c_confirm = self._match_icon(
-            gray, confirm_tmpl, PHASE_5_MATCH_SCALES)
+            gray_roi, confirm_tmpl, PHASE_5_MATCH_SCALES)
         s_cancel, c_cancel = self._match_icon(
-            gray, cancel_tmpl, PHASE_5_MATCH_SCALES)
+            gray_roi, cancel_tmpl, PHASE_5_MATCH_SCALES)
+
+        # Cộng offset cho tâm 2 nút
+        if c_confirm:
+            c_confirm = (c_confirm[0] + ox, c_confirm[1] + oy)
+        if c_cancel:
+            c_cancel = (c_cancel[0] + ox, c_cancel[1] + oy)
 
         result['green_ratio'] = float(s_confirm)
         result['red_ratio']   = float(s_cancel)
@@ -1693,13 +1743,17 @@ class TeamManager:
 
         score = 0.0
         try:
-            gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+            # ⭐ Đã crop ROI ở trên, chỉ cần chuyển xám ROI
+            gray_roi = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
             self._save_debug_image("debug_disconnect_roi.png", roi)
 
             # ⭐ MỞ RỘNG SCALE: 0.75 → 1.30 (12 bước)
             scales = tuple(np.linspace(0.75, 1.30, 12))
-            score, center = self._match_icon(gray, tmpl_path, scales)
+            score, center = self._match_icon(gray_roi, tmpl_path, scales)
             result['score'] = score
+            # Lưu ý: Hàm này hiện tại không dùng center để click (đã có tọa độ fix cứng), 
+            # nhưng nếu cần thì đã sẵn sàng để cộng offset: 
+            # if center: center = (center[0] + ox, center[1] + oy)
 
             if score >= DISCONNECT_MATCH_THRESHOLD:
                 result['detected'] = True
@@ -1886,20 +1940,37 @@ class TeamManager:
                 f"  popup: {'✓' if has_popup else '✗'} ({TEMPLATE_PHASE6_POPUP_PATH})")
             return self._detect_phase_6_patch_fallback(frame_bgr, result)
 
-        gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+        # ⭐ CẮT ROI TRƯỚC KHI XỬ LÝ ĐỂ TỐI ƯU CPU
+        x1, y1, x2, y2 = ROI_PHASE_6_POPUP_720
+        x1 = max(0, x1); y1 = max(0, y1)
+        x2 = min(1280, x2); y2 = min(720, y2)
+        if x2 <= x1 or y2 <= y1:
+            return result
+        roi = frame_bgr[y1:y2, x1:x2]
+        if roi.size == 0:
+            return result
+        ox, oy = x1, y1
+
+        gray_roi = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
 
         # ── BƯỚC 1: Match TITLE ──
         s_title, c_title = self._match_icon(
-            gray, title_tmpl, PHASE_6_MATCH_SCALES)
+            gray_roi, title_tmpl, PHASE_6_MATCH_SCALES)
         result['title_score'] = float(s_title)
         result['title_ok'] = s_title >= PHASE_6_TITLE_THRESHOLD
+        
+        if c_title:
+            c_title = (c_title[0] + ox, c_title[1] + oy)
         result['title_info'] = {'score': s_title, 'center': c_title}
 
         # ── BƯỚC 2: Match POPUP FULL ──
         s_popup, c_popup = self._match_icon(
-            gray, popup_tmpl, PHASE_6_MATCH_SCALES)
+            gray_roi, popup_tmpl, PHASE_6_MATCH_SCALES)
         result['popup_score'] = float(s_popup)
         result['popup_ok'] = s_popup >= PHASE_6_MATCH_THRESHOLD
+        
+        if c_popup:
+            c_popup = (c_popup[0] + ox, c_popup[1] + oy)
         result['popup_info'] = {'score': s_popup, 'center': c_popup}
 
         # ── BƯỚC 3: Kết luận ──
@@ -2026,6 +2097,17 @@ class TeamManager:
 
                 if delay > 0:
                     self._sleep_p6_only(delay)
+                elif idx == len(steps):
+                    # ⭐ BƯỚC CUỐI: Chạy bộ về bãi -> Dùng Stuck Detection
+                    logging.info(f"[P6] 🏃 Bước {idx} (Chạy bộ) — Chờ 5s cho nhân vật bắt đầu chạy...")
+                    self._sleep_p6_only(5.0) # ⭐ FIX: Phải chờ 5s trước khi quét tọa độ
+                    
+                    logging.info(f"[P6] 🏃 Bắt đầu quét Stuck Detection (threshold=3, interval=4s)...")
+                    self.wait_for_arrival_stuck_only(
+                        emulator_id=emu_id, poll_interval=4.0, event_pump=None,
+                        target_location=None, click_rescue_coord=(632, 700),
+                        stuck_threshold=2, max_wait=None, check_daily_rescue=False,
+                        ignore_hijack=True) # ⭐ FIX: Bỏ qua cờ hijack do chính P6 set, để chạy quét thật
 
                 # ⭐ v23.56 + v25.3: Detect UI state sau bước NPC hồi sinh
                 if idx == check_after_step:
@@ -2148,7 +2230,8 @@ class TeamManager:
         from collections import Counter
         votes = []
 
-        for psm in (7, 8, 6, 13):
+        # ⭐ Chỉ dùng PSM 7 và 8 (Đọc 1 dòng). Bỏ PSM 6 và 13 vì gây rác
+        for psm in (7, 8):
             for lang in ('vie', 'eng'):
                 try:
                     t = pytesseract.image_to_string(
@@ -2168,7 +2251,8 @@ class TeamManager:
                         r'\s+', ' ', cleaned).strip().upper()
                     fixed = self._fix_name_il_confusion(normalized)
 
-                    if 3 <= len(fixed) <= 20:
+                    # ⭐ Lọc rác: Tên không quá 20 ký tự, không quá 2 khoảng trắng
+                    if 3 <= len(fixed) <= 20 and fixed.count(' ') <= 2:
                         votes.append(fixed)
                 except Exception as e:
                     logging.debug(f"[CharName] {lang}/{psm} lỗi: {e}")
@@ -2200,69 +2284,7 @@ class TeamManager:
             f"[CharName] ⚠️ Không vote được → chọn dài nhất: '{longest}'")
         return longest
 
-    def read_char_level(self, frame_bgr=None, emu_id=None):
-        """
-        ⭐ v23.18: Đọc cấp độ nhân vật từ ROI (14, 67, 51, 84).
-        Trả về int (0 nếu không đọc được).
-        """
-        if frame_bgr is None and self.adb_ctrl and emu_id:
-            try:
-                frame_bgr = self.adb_ctrl.screencap(emu_id)
-            except Exception:
-                pass
-        frame_bgr = self._normalize_to_720p(frame_bgr)
-        if frame_bgr is None:
-            return 0
-        roi = self._crop_roi_720p(frame_bgr, ROI_CHAR_LEVEL_720)
-        if roi is None or roi.size == 0:
-            return 0
-        # Preprocess — upscale lớn vì ROI nhỏ (37x17 px)
-        variants = []
-        try:
-            # Variant 1: xám + Otsu
-            gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
-            gray1 = cv2.resize(gray, None, fx=8.0, fy=8.0,
-                               interpolation=cv2.INTER_CUBIC)
-            _, bin1 = cv2.threshold(gray1, 0, 255,
-                                     cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
-            bin1 = cv2.copyMakeBorder(bin1, 30, 30, 30, 30,
-                                       cv2.BORDER_CONSTANT, value=255)
-            variants.append(bin1)
-            # Variant 2: xám đảo
-            gray2 = cv2.resize(gray, None, fx=8.0, fy=8.0,
-                               interpolation=cv2.INTER_CUBIC)
-            gray2 = cv2.bitwise_not(gray2)
-            gray2 = cv2.copyMakeBorder(gray2, 30, 30, 30, 30,
-                                        cv2.BORDER_CONSTANT, value=255)
-            variants.append(gray2)
-            # Variant 3: threshold cố định 150
-            gray3 = cv2.resize(gray, None, fx=8.0, fy=8.0,
-                               interpolation=cv2.INTER_CUBIC)
-            _, bin3 = cv2.threshold(gray3, 150, 255, cv2.THRESH_BINARY)
-            bin3 = cv2.copyMakeBorder(bin3, 30, 30, 30, 30,
-                                       cv2.BORDER_CONSTANT, value=0)
-            variants.append(bin3)
-        except Exception:
-            return 0
-
-        # OCR whitelist số
-        for vimg in variants:
-            if vimg is None:
-                continue
-            results = self._run_ocr(vimg, langs=('eng',),
-                                    psm_list=(7, 8, 6), oem_list=(1, 3),
-                                    whitelist='0123456789')
-            for lang, psm, oem, t in results:
-                nums = re.findall(r'\d{1,3}', t)
-                if nums:
-                    try:
-                        lv = int(nums[0])
-                        if 1 <= lv <= 999:
-                            logging.debug(f"[CharLevel] OCR → {lv}")
-                            return lv
-                    except Exception:
-                        pass
-        return 0
+    # Đã xóa read_char_level để giảm tải
     @staticmethod
     def _detect_bar_width(roi_bgr, hsv_ranges):
         if roi_bgr is None or roi_bgr.size == 0:
@@ -2518,65 +2540,7 @@ class TeamManager:
     # ⭐ v24.27: format_money đã xoá — chỉ track vàng, không quy đổi.
 
 
-    def read_char_hp_mp(self, frame_bgr=None, emu_id=None):
-        """
-        Đọc % HP + % MP. KHÔNG log ra INFO nữa (dùng DEBUG).
-        """
-        result = {'hp': 0, 'mp': 0}
-        if frame_bgr is None and self.adb_ctrl and emu_id:
-            try:
-                frame_bgr = self.adb_ctrl.screencap(emu_id)
-            except Exception:
-                pass
-        frame_bgr = self._normalize_to_720p(frame_bgr)
-        if frame_bgr is None:
-            return result
-
-        # HP
-        hp_roi = self._crop_roi_720p(frame_bgr, ROI_CHAR_HP_720)
-        if hp_roi is not None and hp_roi.size > 0:
-            hp_ranges = [(CHAR_HP_RED_LOW_1, CHAR_HP_RED_HIGH_1),
-                         (CHAR_HP_RED_LOW_2, CHAR_HP_RED_HIGH_2)]
-            bar_w = self._detect_bar_width(hp_roi, hp_ranges)
-            if bar_w > 0:
-                hp_roi_cut = hp_roi[:, :bar_w]
-                hsv = cv2.cvtColor(hp_roi_cut, cv2.COLOR_BGR2HSV)
-                m1 = cv2.inRange(hsv, CHAR_HP_RED_LOW_1, CHAR_HP_RED_HIGH_1)
-                m2 = cv2.inRange(hsv, CHAR_HP_RED_LOW_2, CHAR_HP_RED_HIGH_2)
-                mask = cv2.bitwise_or(m1, m2)
-                total = hp_roi_cut.shape[0] * hp_roi_cut.shape[1]
-                raw = float(np.count_nonzero(mask)) / total if total > 0 else 0.0
-                if raw >= self.CHAR_HP_FULL_RATIO:
-                    result['hp'] = 100
-                else:
-                    result['hp'] = min(100, int(round(
-                        raw / self.CHAR_HP_FULL_RATIO * 100)))
-                # ✅ Ẩn khỏi console — chỉ DEBUG
-                logging.debug(
-                    f"[CharInfo] HP: bar_w={bar_w}/{hp_roi.shape[1]}, "
-                    f"raw={raw:.2f}, → {result['hp']}%")
-
-        # MP
-        mp_roi = self._crop_roi_720p(frame_bgr, ROI_CHAR_MP_720)
-        if mp_roi is not None and mp_roi.size > 0:
-            mp_ranges = [(CHAR_MP_BLUE_LOW, CHAR_MP_BLUE_HIGH)]
-            bar_w = self._detect_bar_width(mp_roi, mp_ranges)
-            if bar_w > 0:
-                mp_roi_cut = mp_roi[:, :bar_w]
-                hsv = cv2.cvtColor(mp_roi_cut, cv2.COLOR_BGR2HSV)
-                mask = cv2.inRange(hsv, CHAR_MP_BLUE_LOW, CHAR_MP_BLUE_HIGH)
-                total = mp_roi_cut.shape[0] * mp_roi_cut.shape[1]
-                raw = float(np.count_nonzero(mask)) / total if total > 0 else 0.0
-                if raw >= self.CHAR_MP_FULL_RATIO:
-                    result['mp'] = 100
-                else:
-                    result['mp'] = min(100, int(round(
-                        raw / self.CHAR_MP_FULL_RATIO * 100)))
-                logging.debug(
-                    f"[CharInfo] MP: bar_w={bar_w}/{mp_roi.shape[1]}, "
-                    f"raw={raw:.2f}, → {result['mp']}%")
-
-        return result
+    # Đã xóa read_char_hp_mp để giảm tải
 
     # ================================================================
     # PHASE 1
@@ -2798,6 +2762,10 @@ class TeamManager:
         ]
         for step_data in steps:
             if is_global_stop(): return
+            # ⭐ FIX: Nếu mất mạng, dừng ngay (không cố click vô ích)
+            if is_disconnected(emu_id): 
+                logging.warning("[Mời Team] 🚨 Mất kết nối → Dừng 14 bước ngay!")
+                return
             action = step_data[0]
             cx = step_data[1]
             cy = step_data[2]
@@ -2955,11 +2923,25 @@ class TeamManager:
         rh, rw = gray_roi.shape[:2]
         best_score = 0.0
         best_center = None
-        for scale in scales:
+
+        # ⭐ TỰ ĐỘNG TÍNH SCALE TỐI ĐA để template vừa ROI
+        max_scale_w = rw / tg.shape[1]
+        max_scale_h = rh / tg.shape[0]
+        max_valid_scale = min(max_scale_w, max_scale_h)
+
+        # Bổ sung scale nhỏ nếu template quá to so với ROI
+        all_scales = list(scales)
+        if max_valid_scale < max(scales):
+            for extra in (0.70, 0.75, 0.80, 0.85):
+                if extra < max_valid_scale and extra not in all_scales:
+                    all_scales.append(extra)
+            all_scales.sort()
+
+        for scale in all_scales:
             tw = int(round(tg.shape[1] * scale))
             th = int(round(tg.shape[0] * scale))
             if tw < 8 or th < 8 or tw > rw or th > rh:
-                continue
+                continue  # Skip im lặng, không log warning
             interp = cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC
             rt = cv2.resize(tg, (tw, th), interpolation=interp)
             if tm is not None:
@@ -3176,11 +3158,14 @@ class TeamManager:
                 if is_global_stop():
                     return {"status": "STOPPED", "phase": "PHASE_3"}
 
-                # R3: Click (903, 115) — chờ 30s
+                # R3: Click (903, 115) — Dùng Stuck Detection
                 rx3, ry3 = PHASE_3_RETRY_STEP3_720
-                logging.info(f"[PHASE 3]   [R3] Click ({rx3}, {ry3}) — chờ {PHASE_3_RETRY_STEP3_WAIT}s cho nhân vật chạy về đại lý")
+                logging.info(f"[PHASE 3]   [R3] Click ({rx3}, {ry3}) — Stuck Detection (threshold=2) cho nhân vật chạy về đại lý")
                 self._tap_at_720p(rx3, ry3, client_mode, emu_id)
-                self._sleep_with_event_pump(PHASE_3_RETRY_STEP3_WAIT, event_pump)
+                self.wait_for_arrival_stuck_only(
+                    emulator_id=emu_id, poll_interval=2.0, event_pump=event_pump,
+                    target_location=None, click_rescue_coord=(632, 700),
+                    stuck_threshold=2, max_wait=None, check_daily_rescue=False)
 
                 # Capture frame mới sau retry
                 if self.adb_ctrl and emu_id:
@@ -3210,15 +3195,23 @@ class TeamManager:
         s1x, s1y = COORD_PHASE_4_AFTER_ARRIVAL_STEP1_720
         self._tap_at_720p(s1x, s1y, client_mode, emu_id)
         clicks.append((s1x, s1y))
-        # ⭐ P4 SHORT: delay CỐ ĐỊNH — không jitter
+        
+        # ⭐ P4 SHORT: Chờ 15s cứng để lên ngựa xong
+        logging.info("[P4 Short] 🐎 Chờ 15s để lên ngựa...")
         self._sleep_with_event_pump(PHASE_4_AFTER_ARRIVAL_DELAY1, event_pump,
                                      jitter_mode='none')
+                                     
         s2x, s2y = COORD_PHASE_4_AFTER_ARRIVAL_STEP2_720
         self._tap_at_720p(s2x, s2y, client_mode, emu_id)
         clicks.append((s2x, s2y))
-        # ⭐ P4 SHORT: delay CỐ ĐỊNH — không jitter
-        self._sleep_with_event_pump(PHASE_4_AFTER_ARRIVAL_DELAY2, event_pump,
-                                     jitter_mode='none')
+        
+        # ⭐ P4 SHORT: Dùng Stuck Detection để chắc chắn chạy tới NPC
+        logging.info("[P4 Short] 🏃 Chạy tới NPC bán đồ — Stuck Detection (threshold=2)...")
+        self.wait_for_arrival_stuck_only(
+            emulator_id=emu_id, poll_interval=1.0, event_pump=event_pump,
+            target_location=None, click_rescue_coord=(632, 700),
+            stuck_threshold=2, max_wait=None, check_daily_rescue=False)
+            
         return {'status': 'SUCCESS', 'phase': 'PHASE_4_SHORT',
                 'clicks': clicks,
                 'clicked_coord': clicks[-1] if clicks else None}
@@ -4015,6 +4008,17 @@ class TeamManager:
             self._tap_at_720p(cx, cy, client_mode, emu_id)
             if delay > 0:
                 self._sleep_with_event_pump(delay, event_pump)
+            elif cx == 970 and cy == 381:
+                # ⭐ Stuck Detection cho bước chọn trạm đích trên Mini Map
+                logging.info("[P4 Teleport] 🏃 Chạy tới trạm đích — Stuck Detection (threshold=2)...")
+                
+                # Lấy target_location từ chat (nếu có) để hàm biết map đích
+                _target_loc = getattr(self, '_current_train_target', None)
+                
+                self.wait_for_arrival_stuck_only(
+                    emulator_id=emu_id, poll_interval=2.0, event_pump=event_pump,
+                    target_location=_target_loc, click_rescue_coord=(632, 700),
+                    stuck_threshold=2, max_wait=None, check_daily_rescue=True)
                 
         for idx, (fcx, fcy, fdelay) in enumerate(final_steps, start=1):
             if is_global_stop():
@@ -4040,30 +4044,24 @@ class TeamManager:
         return {'status': 'SUCCESS', 'clicks': clicks_done,
                 'count': len(clicks_done)}
 
-    def wait_for_arrival_stuck_only(self, emulator_id=None, poll_interval=3.0, event_pump=None, target_location=None, click_rescue_coord=(632, 649), stuck_threshold=3, max_wait=1000.0, check_daily_rescue=True):
+    def wait_for_arrival_stuck_only(self, emulator_id=None, poll_interval=3.0, event_pump=None, target_location=None, click_rescue_coord=(632, 649), stuck_threshold=3, max_wait=1000.0, check_daily_rescue=True, ignore_hijack=False):
         attempt_count = 0
         last_stuck_coord = None
         stuck_count = 0
         ocr_fail_clicked = False
         
-        # ⭐ Logic 60s Đại Lý
-        daily_rescue_start_time = None
-        check_60s_done = False
-        
         start_wait_time = time.time()
         STUCK_COUNT_THRESHOLD_OCR_FAIL = 4
         STUCK_COUNT_THRESHOLD_AFTER_CLICK = 2
-        # ⭐ v25.6: Cho phép override từ ngoài (Phó Bản dùng 2, Map Thường dùng 3)
         STUCK_COUNT_THRESHOLD_NORMAL = stuck_threshold
         
-        # Lấy tọa độ và Map đích từ target_location (nếu có)
         target_x = target_location.get('x', -1) if target_location else -1
         target_y = target_location.get('y', -1) if target_location else -1
         target_map_norm = target_location.get('map_norm', '') if target_location else ''
         
         while True:
             if is_global_stop(): return {'status': 'STOPPED', 'stuck_count': stuck_count}
-            if is_hijacked(): return {'status': 'HIJACKED', 'stuck_count': stuck_count}
+            if not ignore_hijack and is_hijacked(): return {'status': 'HIJACKED', 'stuck_count': stuck_count}
             if is_disconnected(emulator_id): return {'status': 'DISCONNECTED', 'stuck_count': stuck_count}
             
             if max_wait is not None and time.time() - start_wait_time > max_wait:
@@ -4072,49 +4070,20 @@ class TeamManager:
             
             attempt_count += 1
             frame_bgr = self.adb_ctrl.screencap(emulator_id) if self.adb_ctrl else None
-            
-            # Đọc vị trí hiện tại
             cur = self.read_current_location(frame_bgr)
 
-            # ══════════════════════════════════════════════════════════
-            # 1. LOGIC ĐẾM 60S TẠI ĐẠI LÝ
-            # ══════════════════════════════════════════════════════════
             if cur:
                 cur_map_name = cur.get('map_name', '')
                 cur_map_norm = cur.get('map_norm', '')
-                is_at_daily = self._is_dai_ly_text(cur_map_norm)
-
-                # ⭐ v25.6: Phó Bản có thể tắt check daily rescue
-                if not check_60s_done and check_daily_rescue:
-                    if is_at_daily:
-                        if daily_rescue_start_time is None:
-                            daily_rescue_start_time = time.time()
-                            logging.info("[Arrival] Đang ở Đại Lý. Bắt đầu đếm 60s cứu hộ...")
-                        else:
-                            if time.time() - daily_rescue_start_time > 60.0:
-                                logging.warning("[Arrival] ⚠️ Kẹt tại Đại Lý > 60s → Click chat cứu hộ!")
-                                self._tap_at_720p(click_rescue_coord[0], click_rescue_coord[1], 'LDPLAYER', emulator_id)
-                                check_60s_done = True
-                    else:
-                        if daily_rescue_start_time is not None:
-                            logging.info(f"[Arrival] ✅ Đã rời Đại Lý sang Map '{cur_map_name}'. Ngưng đếm 60s.")
-                            check_60s_done = True
-                            daily_rescue_start_time = None
-            
-            # ══════════════════════════════════════════════════════════
-            # 2. KIỂM TRA TỌA ĐỘ & ĐỨNG YÊN
-            # ══════════════════════════════════════════════════════════
-            if cur:
                 cur_coord = (cur.get('x'), cur.get('y'))
                 is_ocr_fail = (cur_coord[0] == -1 or cur_coord[1] == -1)
-                
+
                 # CASE 3: SO SÁNH CẢ TÊN MAP + TỌA ĐỘ ĐÍCH (Chốt tuyệt đối 100%)
                 if not is_ocr_fail and target_x != -1 and target_y != -1:
                     dx = abs(cur_coord[0] - target_x)
                     dy = abs(cur_coord[1] - target_y)
                     is_map_match = map_names_match(cur_map_norm, normalize_map_name(target_map_norm)) if target_map_norm else True
                     
-                    # ⭐ FIX: Yêu cầu khớp CHÍNH XÁC 100% (không sai số)
                     if dx == 0 and dy == 0 and is_map_match:
                         logging.warning(f"[Arrival] 🎯 CASE 3: TRÙNG KHỚP 100% TỌA ĐỘ ĐÍCH ({cur_coord[0]},{cur_coord[1]}) tại Map '{cur_map_name}' → ĐÃ ĐẾN BÃI TRAIN!")
                         return {'status': 'ARRIVED', 'last_current_location': cur, 'stuck_count': stuck_count}
@@ -4148,24 +4117,8 @@ class TeamManager:
                         if abs(cur_coord[0] - last_stuck_coord[0]) <= 2 and abs(cur_coord[1] - last_stuck_coord[1]) <= 2:
                             stuck_count += 1
                             if stuck_count >= STUCK_COUNT_THRESHOLD_NORMAL:
-                                # ⭐ KIỂM TRA ĐẶC BIỆT: Nếu có Map đích và đang đứng ở Đại Lý thì KHÔNG báo ARRIVED
-                                is_target_daily = self._is_dai_ly_text(normalize_map_name(target_map_norm))
-                                is_cur_daily = self._is_dai_ly_text(cur_map_norm)
-                                
-                                # Nếu đang ở Đại Lý mà đích đến không phải Đại Lý
-                                if is_cur_daily and not is_target_daily:
-                                    logging.warning(f"[Arrival] ⚠️ Kẹt tại Đại Lý ({cur_coord}) → Click chat cứu hộ để chạy tiếp!")
-                                    # ⭐ THÊM LỆNH CLICK
-                                    self._tap_at_720p(click_rescue_coord[0], click_rescue_coord[1], 'LDPLAYER', emulator_id)
-                                    
-                                    # ⭐ RESET BỘ ĐẾM ĐỂ NHÂN VẬT CHẠY
-                                    stuck_count = 0
-                                    last_stuck_coord = None
-                                    self._sleep_with_event_pump(2.0, event_pump)
-                                    continue  # ⭐ THOÁT VÒNG LẶP NÀY ĐỂ CHẠY LẠI TỪ ĐẦU
-                                else:
-                                    logging.warning(f"[Arrival] ⚠️ Đứng yên tại {cur_coord} → Đã đến bãi!")
-                                    return {'status': 'ARRIVED', 'last_current_location': cur, 'stuck_count': stuck_count}
+                                logging.warning(f"[Arrival] ⚠️ Đứng yên tại {cur_coord} → Đã đến bãi!")
+                                return {'status': 'ARRIVED', 'last_current_location': cur, 'stuck_count': stuck_count}
                         else:
                             last_stuck_coord = cur_coord
                             stuck_count = 0
@@ -4221,7 +4174,7 @@ class TeamManager:
             emulator_id=emu_id, poll_interval=2.0, event_pump=event_pump,
             target_location=None, click_rescue_coord=(632, 700),
             stuck_threshold=2,
-            max_wait=phoban_config.get("wait_after_goto", 60.0),
+            max_wait=None,
             check_daily_rescue=False)
         if arrival_npc.get('status') in ('STOPPED', 'HIJACKED', 'DISCONNECTED'):
             return arrival_npc
@@ -4423,6 +4376,13 @@ class TeamManager:
             ext_count += 1
             if delay > 0:
                 self._sleep_with_event_pump(delay, event_pump)
+            elif cx == 632 and cy == 700:
+                # ⭐ Stuck Detection cho bước click Link xanh 1 (Chạy tới NPC)
+                logging.info("[P4 Ext] B6: Chạy tới NPC — Stuck Detection (threshold=2)...")
+                self.wait_for_arrival_stuck_only(
+                    emulator_id=emu_id, poll_interval=2.0, event_pump=event_pump,
+                    target_location=None, click_rescue_coord=(632, 700),
+                    stuck_threshold=2, max_wait=None, check_daily_rescue=False)
 
             # ═══════════════════════════════════════════════════════════════
             # ⭐ BƯỚC 10: KIỂM TRA VÀ TELEPORT (Sau khi click 450, 417 lần 3)

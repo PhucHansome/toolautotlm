@@ -52,6 +52,10 @@ hiddenimports = [
     "license_checker",
     "vision",
     "math",
+    # ⭐ FIX BUILD EXE
+    "packaging",
+    "packaging.version",
+    "certifi",
 ]
 
 # ═══════════════════════════════════════════════════════════════
@@ -74,7 +78,7 @@ binaries_collected = []
 hiddenimports_collected = list(hiddenimports)
 
 # ⭐ Mở rộng danh sách để collect_all (thêm numpy, pytesseract, requests)
-for pkg in ("cv2", "PyQt5", "numpy", "pytesseract", "requests"):
+for pkg in ("cv2", "PyQt5", "numpy", "pytesseract", "requests", "win32"):
     try:
         tmp_datas, tmp_binaries, tmp_hidden = collect_all(pkg)
         datas_collected += tmp_datas

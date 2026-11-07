@@ -14,13 +14,13 @@ import logging
 import numpy as np
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
-    QTableWidget, QTableWidgetItem, QHeaderView, QTabWidget,
+    QTableWidget, QTableWidgetItem, QHeaderView, QTabWidget, QSplitter,
     QPushButton, QLabel, QLineEdit, QSpinBox, QDoubleSpinBox, QCheckBox, QComboBox,
     QPlainTextEdit, QGroupBox, QProgressBar, QMessageBox, QFrame,
-    QFileDialog, QAbstractItemView, QSizePolicy
+    QFileDialog, QAbstractItemView, QSizePolicy, QRadioButton, QButtonGroup
 )
-from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QObject, QThread, QPropertyAnimation, QPoint, QEasingCurve
-from PyQt5.QtGui import QFont, QColor, QIcon
+from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QObject, QThread, QPropertyAnimation, QPoint, QEasingCurve, QEvent
+from PyQt5.QtGui import QFont, QColor, QIcon, QPainter, QPen
 
 
 # ⭐ v24.14: Signal bridge cho LicenseCheckerThread
@@ -243,6 +243,8 @@ class _QtLogHandler(logging.Handler):
 class LogSignalEmitter(QObject):
     log_signal = pyqtSignal(str, str, str)
     status_signal = pyqtSignal(str, str, int, int, str, str)
+    # ⭐ v25.9: Signal riêng cho user log (đơn giản, thân thiện)
+    user_log_signal = pyqtSignal(str, str, str, bool)  # (timestamp, emu_id, msg, is_step)
 
 
 # ====================================================================
@@ -287,10 +289,44 @@ class AutoRunnerThread(QThread):
         self.resume_pending = False  # ⭐ Cần chạy P1 → P2 trước khi train tiếp
         self._saved_elapsed = 0      # ⭐ Lưu giây đã đếm khi pause
         self.force_restart = False   # ⭐ FIX BUG: Khởi tạo cờ force_restart tránh lỗi AttributeError
+        self.was_hijacked = False    # ⭐ FIX: Ghi nhớ đã từng bị P6 gọi để chạy P4
+        # ⭐ v25.9: Đếm bước + chu kỳ cho user log
+        self._step_count = 0
+        self._cycle_num = 0
+        
 
     def _log(self, msg, level="INFO"):
         self.emitter.log_signal.emit(
             time.strftime("%H:%M:%S"), level, f"[AUTO {self.emu_id}] {msg}")
+
+    # ⭐ v25.9: User log helpers
+    def _user_step(self, step_name, detail=""):
+        """Emit 1 bước cho user (đánh số tự động trong cycle)."""
+        try:
+            self._step_count += 1
+            step_str = f"🔄 Bước {self._step_count}: {step_name}"
+            if detail:
+                step_str += f" → {detail}"
+            self.emitter.user_log_signal.emit(
+                time.strftime("%H:%M:%S"),
+                self.emu_id,
+                step_str,
+                True
+            )
+        except Exception:
+            pass
+
+    def _user_info(self, msg):
+        """Emit info cho user (không đánh số)."""
+        try:
+            self.emitter.user_log_signal.emit(
+                time.strftime("%H:%M:%S"),
+                self.emu_id,
+                msg,
+                False
+            )
+        except Exception:
+            pass
 
     @staticmethod
     def _fmt(sec):
@@ -342,6 +378,8 @@ class AutoRunnerThread(QThread):
                 clear_hijack(self.emu_id)
                 break
             time.sleep(0.3)
+        # ⭐ FIX: Nếu P6 đã xong trước đó (do chờ 60s), was_hijacked vẫn True
+        self.was_hijacked = False
         if self._should_stop():
             return False
         self._log("✅ Phase 6 xong — chạy Phase 4 đến bãi train")
@@ -400,6 +438,7 @@ class AutoRunnerThread(QThread):
         self.phase_changed.emit("PHASE_1")
         self._emit_cycle(0, 0)
         self._log("🚀 PHASE 1 — Đồng Đội → Quân Đoàn → Xác nhận → [X]")
+        self._user_step("Tạo Quân Đoàn")
         tm = TeamManager(adb_ctrl=self.adb)
         # ⭐ Delay giữa các bước Phase 1 — 1.0s → 0.7s (nhanh hơn 1.2s/chu kỳ)
         STEP = 0.7
@@ -451,6 +490,7 @@ class AutoRunnerThread(QThread):
                 f"🚀 PHASE 2 (chu kỳ 1) — 12 bước, "
                 f"đọc train_spot từ clipboard "
                 f"(fallback='{train_spot_cmd}')", "ACTION")
+            self._user_step("Lưu tọa độ bãi train + gửi @GOTO về Đại Lý")
 
             # [1] 3 chấm
             tm.click_chat_3_dots(client_mode='LDPLAYER', emu_id=self.emu_id)
@@ -486,10 +526,17 @@ class AutoRunnerThread(QThread):
                         .replace('\r', '')
                     )
                     if read_value.startswith('@GOTO_') or read_value.startswith('@'):
-                        set_train_spot(self.emu_id, read_value)
-                        self._log(
-                            f"✅ [P2-C1] Đã lưu train_spot='{read_value}' "
-                            f"(verify OK)", "ACTION")
+                        # ⭐ BẢO VỆ: Nếu là lệnh về Đại Lý thì KHÔNG LƯU, dùng fallback
+                        if "218_199" in read_value:
+                            set_train_spot(self.emu_id, train_spot_cmd)
+                            self._log(
+                                f"⚠️ [P2-C1] Clipboard là lệnh Đại Lý ('{read_value}') "
+                                f"→ Dùng fallback '{train_spot_cmd}'", "WARNING")
+                        else:
+                            set_train_spot(self.emu_id, read_value)
+                            self._log(
+                                f"✅ [P2-C1] Đã lưu train_spot='{read_value}' "
+                                f"(verify OK)", "ACTION")
                     else:
                         set_train_spot(self.emu_id, train_spot_cmd)
                         self._log(
@@ -542,6 +589,7 @@ class AutoRunnerThread(QThread):
             self._log(
                 f"🚀 PHASE 2 (chu kỳ 2+) — 11 bước, "
                 f"dùng train_spot='{_saved_spot}'", "ACTION")
+            self._user_step("Đi đến bãi train + gửi @GOTO về Đại Lý")
 
             # [1] 3 chấm
             tm.click_chat_3_dots(client_mode='LDPLAYER', emu_id=self.emu_id)
@@ -598,6 +646,7 @@ class AutoRunnerThread(QThread):
         self.phase_changed.emit("PHASE_3")
         self._emit_cycle(0, 0)
         self._log("🚀 PHASE 3 — Bổ sung A/B → CHECK → STEP1/2 → RETRY vô hạn")
+        self._user_step("Di chuyển về Đại Lý")
         tm = TeamManager(adb_ctrl=self.adb)
         frame = self._capture()
         if frame is None:
@@ -643,6 +692,7 @@ class AutoRunnerThread(QThread):
         self.phase_changed.emit("PHASE_4")
         self._emit_cycle(0, 0)
         self._log("🚀 PHASE 4 — 5 clicks + Bán (loop vô hạn) + 11 bước + post-arrival")
+        self._user_step("Bán đồ tại Đại Lý")
 
         tm = TeamManager(adb_ctrl=self.adb)
 
@@ -656,6 +706,9 @@ class AutoRunnerThread(QThread):
                 self._log(
                     f"💰 [Money] Cập nhật cột vàng sớm: {delta_vang:+d} vàng",
                     "ACTION")
+                # ⭐ v25.9: User log kèm số vàng
+                self._user_info(
+                    f"💰 Bán đồ hoàn tất: +{delta_vang:,} vàng")
             except Exception as e:
                 self._log(f"⚠️ Lỗi emit money sớm: {e}", "WARNING")
 
@@ -663,6 +716,8 @@ class AutoRunnerThread(QThread):
         def _start_p56_for_arrival():
             self._log("👁️ Bật P5 — di chuyển đến bãi train (tắt P6)")
             self._start_scanner(p5=True, p6=False)
+            # ⭐ v25.9: User step cuối cycle
+            self._user_step("Về bãi train", detail="chuẩn bị chu kỳ mới")
 
         # ⭐ Đã đến bãi train: Tắt P5, Bật P6 (chuẩn bị train)
         def _stop_p56_after_arrival():
@@ -970,6 +1025,9 @@ class AutoRunnerThread(QThread):
         self._log(
             f"⏱️ Chờ {remaining_to_show//60} phút ({remaining_to_show}s) "
             f"trước khi chạy chu kỳ tiếp theo...")
+        # ⭐ v25.9: Chỉ emit step khi KHÔNG phải resume từ pause
+        if start_elapsed == 0:
+            self._user_step(f"Bắt đầu cày {cycle_min} phút")
         start = time.time() - start_elapsed
         self.countdown_signal.emit(self.emu_id, remaining_to_show)
         self._emit_cycle(start_elapsed, total_seconds)
@@ -985,98 +1043,29 @@ class AutoRunnerThread(QThread):
                 self.train_state_signal.emit(self.emu_id, False)
                 return False
             if is_hijacked(self.emu_id):
+                self.was_hijacked = True
                 self.train_state_signal.emit(self.emu_id, False)
                 return False
-                
-            # ⭐ CHECK TEAM (Lần đầu 20s, các lần sau 60s)
-            check_interval = 20.0 if is_first_team_check else 60.0
-            if time.time() - last_team_check >= check_interval:
-                last_team_check = time.time()  # ⭐ Fix: Cập nhật ở đây để không spam log
-                is_first_team_check = False
-                
-                # ⭐ GUARD CLAUSE: Chỉ mời đội nếu còn > 75s (để đủ thời gian mời + chờ 60s)
-                remaining_time = total_seconds - (time.time() - start)
-                if remaining_time > 75.0:
-                    self._log("👁️ [Team Check] Bắt đầu kiểm tra đội hình...", "INFO")
-                    t0 = time.time()
-                    try:
-                        # ⭐ 1. CHUYỂN SANG TAB ĐỘI NGŨ
-                        tm._tap_at_720p(128, 220, 'LDPLAYER', self.emu_id)
-                        if not self._sleep(0.5): return False # Chờ UI load
-                        
-                        # ⭐ 2. CHỤP ẢNH & CHECK
-                        frame = self._capture()
-                        if frame is not None:
-                            # Check Tạo Đội (Template Matching)
-                            has_tao_doi = tm.detect_tao_doi(frame)
-                            if has_tao_doi:
-                                self._log("🤝 Phát hiện chưa có Đội (Tạo đội) → Click tạo đội", "ACTION")
-                                tm._tap_at_720p(116, 333, 'LDPLAYER', self.emu_id)
-                                if not self._sleep(2.0): return False
-                                frame = self._capture() # Chụp lại frame mới sau khi tạo đội
-                            
-                            # Check số cờ
-                            if frame is not None:
-                                flag_count = tm.count_team_flags(frame)
-                                self._log(f"👁️ [Team Check] Đếm được {flag_count}/6 cờ.", "INFO")
-                                
-                                if flag_count < 6:
-                                    self._log(f"🤝 Đội chỉ có {flag_count}/6 người → Bắt đầu kêu gọi!", "ACTION")
-                                    tm.execute_invite_team_14_steps('LDPLAYER', self.emu_id)
-                                    
-                                    # Chờ 60s sau khi mời (Có thể ngắt ngang nếu bấm SELL/PAUSE)
-                                    self._log("⏳ Chờ 60s cho người vào đội (Có thể ngắt nếu bấm SELL/Pause)...", "INFO")
-                                    wait_end = time.time() + 60.0
-                                    while time.time() < wait_end:
-                                        if self._should_stop(): return False
-                                        if self.force_sell:
-                                            self._log("⚡ Đã nhận lệnh SELL trong lúc chờ mời đội → Dừng chờ!", "WARNING")
-                                            break
-                                        if self.is_paused:
-                                            self._log("⏸️ Đã nhận lệnh PAUSE trong lúc chờ mời đội → Dừng chờ!", "WARNING")
-                                            break
-                                        time.sleep(1.0)
-                    except Exception as e:
-                        self._log(f"⚠️ Lỗi check team: {e}", "WARNING")
-                    finally:
-                        # ⭐ 3. LUÔN GIỮ Ở TAB ĐỘI NGŨ (Dù thành công hay lỗi)
-                        try: 
-                            tm._tap_at_720p(128, 220, 'LDPLAYER', self.emu_id)
-                            self._sleep(0.5)
-                        except: pass
-                    
-                    # Bù thời gian đã dùng để check team vào Countdown Train
-                    start += (time.time() - t0)
-                    self._log("👁️ [Team Check] Hoàn tất kiểm tra.", "INFO")
-                else:
-                    self._log(f"⏭️ Còn {int(remaining_time)}s là hết giờ Train → Bỏ qua mời đội, ưu tiên về bán đồ.", "INFO")
-                
-            # ⭐ FIX CASE 2: Xử lý Disconnect trong lúc Train
-            if is_disconnected(self.emu_id):
-                clear_disconnect(self.emu_id)
-                self._log("🚨 MẤT KẾT NỐI (đang Train) → Chờ 10s rồi bật lại Train...", "ERROR")
-                for _ in range(10):
-                    if self._should_stop(): return False
-                    time.sleep(1.0)
-                self.adb.tap_720p(self.emu_id, 1078, 119)
-                time.sleep(0.5)
-                self.adb.tap_720p(self.emu_id, 901, 115)
-                self._log("✅ Đã bật lại Train sau Disconnect.", "ACTION")
-                continue
-                
-            # ⭐ PAUSE — lưu giây đã đếm
+
+            # ⭐ FIX: Nếu đã từng bị hijack (dù P6 đã xong) → phải chạy P4 trước
+            if self.was_hijacked:
+                self.was_hijacked = False  # Reset cờ
+                self._log("⚡ Đã phát hiện P6 trước đó (đã xong) → Chạy P4 để về bãi train!", "WARNING")
+                h = self._handle_hijack()
+                if h is False:
+                    return False
+                if h == "DISCONNECTED":
+                    return "DISCONNECTED"
+                return "SKIP"
+            
+            # ⭐ PAUSE — ĐƯA LÊN ĐẦU VÒNG LẶP ĐỂ ƯU TIÊN CAO NHẤT
             if self.is_paused:
                 self._saved_elapsed = int(time.time() - start)
                 time.sleep(0.5)
                 start += 0.5
                 continue
-            
-            # ⭐ RESUME — trả về để vòng lặp chính chạy P1 → P2 rồi quay lại
-            if self.resume_pending:
-                self.resume_pending = False
-                return "RESUME"
                 
-            # ⭐ FORCE SELL — chỉ về P3 → P4 (không reset P1)
+            # ⭐ FORCE SELL — ĐƯA LÊN ĐẦU ĐỂ ƯU TIÊN CAO NHẤT
             if self.force_sell:
                 self.force_sell = False
                 self._log("🛒 Yêu cầu quay về bán đồ! Đếm ngược 3-2-1...", "WARNING")
@@ -1088,7 +1077,98 @@ class AutoRunnerThread(QThread):
                     time.sleep(1.0)
                 self.train_state_signal.emit(self.emu_id, False)
                 return "SELL"
+                
+            # ⭐ XỬ LÝ DISCONNECT (Ưu tiên cao hơn Check Team)
+            if is_disconnected(self.emu_id):
+                clear_disconnect(self.emu_id)
+                self._log("🚨 MẤT KẾT NỐI (đang Train) → Chờ 10s rồi bật lại Train...", "ERROR")
+                for _ in range(10):
+                    if self._should_stop(): return False
+                    time.sleep(1.0)
+                self.adb.tap_720p(self.emu_id, 1078, 119)
+                time.sleep(0.5)
+                self.adb.tap_720p(self.emu_id, 901, 115)
+                self._log("✅ Đã bật lại Train sau Disconnect.", "ACTION")
+                
+                # ⭐ FIX: Reset bộ đếm để 20s sau mới check đội lại
+                last_team_check = time.time()
+                is_first_team_check = True 
+                continue
 
+            # ⭐ CHECK TEAM (CHỈ KHI user đã tick checkbox Mời Tổ Đội)
+            auto_invite = self.config.get('auto_invite_team', False)
+            if auto_invite:
+                check_interval = 20.0 if is_first_team_check else 60.0
+                if time.time() - last_team_check >= check_interval:
+                    last_team_check = time.time()  # ⭐ Fix: Cập nhật ở đây để không spam log
+                    is_first_team_check = False
+                    
+                    # ⭐ GUARD CLAUSE: Chỉ mời đội nếu còn > 75s (để đủ thời gian mời + chờ 60s)
+                    remaining_time = total_seconds - (time.time() - start)
+                    if remaining_time > 75.0:
+                        self._log("👁️ [Team Check] Bắt đầu kiểm tra đội hình...", "INFO")
+                        t0 = time.time()
+                        try:
+                            # ⭐ 1. CHUYỂN SANG TAB ĐỘI NGŨ
+                            tm._tap_at_720p(128, 220, 'LDPLAYER', self.emu_id)
+                            if not self._sleep(0.5): return False # Chờ UI load
+                            
+                            # ⭐ 2. CHỤP ẢNH & CHECK
+                            frame = self._capture()
+                            if frame is not None:
+                                # Check Tạo Đội (Template Matching)
+                                has_tao_doi = tm.detect_tao_doi(frame)
+                                if has_tao_doi:
+                                    self._log("🤝 Phát hiện chưa có Đội (Tạo đội) → Click tạo đội", "ACTION")
+                                    tm._tap_at_720p(116, 333, 'LDPLAYER', self.emu_id)
+                                    if not self._sleep(2.0): return False
+                                    frame = self._capture() # Chụp lại frame mới sau khi tạo đội
+                                
+                                # Check số cờ
+                                if frame is not None:
+                                    flag_count = tm.count_team_flags(frame)
+                                    self._log(f"👁️ [Team Check] Đếm được {flag_count}/6 cờ.", "INFO")
+                                    
+                                    if flag_count < 6:
+                                        self._log(f"🤝 Đội chỉ có {flag_count}/6 người → Bắt đầu kêu gọi!", "ACTION")
+                                        
+                                        # ⭐ FIX KHỰNG TIME: Tạo hàm cập nhật thời gian liên tục
+                                        # (Sẽ được truyền vào làm event_pump cho 14 bước)
+                                        def _pump_time():
+                                            elapsed_now = time.time() - start
+                                            remaining_now = int(total_seconds - elapsed_now)
+                                            if remaining_now < 0:
+                                                remaining_now = 0
+                                            self.countdown_signal.emit(self.emu_id, remaining_now)
+                                            self._emit_cycle(elapsed_now, total_seconds)
+                                        
+                                        # Truyền _pump_time vào event_pump để nó cập nhật liên tục
+                                        tm.execute_invite_team_14_steps(
+                                            'LDPLAYER', self.emu_id, event_pump=_pump_time)
+                                        
+                                        # ⭐ ĐÃ XÓA KHỐI CHỜ 60s TẠI ĐÂY
+                                        # Tool sẽ chạy xong 14 bước là quay lại đếm ngược ngay.
+                                        # 60s sau Poll sẽ tự động check lại đội.
+                        except Exception as e:
+                            self._log(f"⚠️ Lỗi check team: {e}", "WARNING")
+                        finally:
+                            # ⭐ 3. LUÔN GIỮ Ở TAB ĐỘI NGŨ (Dù thành công hay lỗi)
+                            try: 
+                                tm._tap_at_720p(128, 220, 'LDPLAYER', self.emu_id)
+                                self._sleep(0.5)
+                            except: pass
+                        
+                        # Bù thời gian đã dùng để check team vào Countdown Train
+                        start += (time.time() - t0)
+                        self._log("👁️ [Team Check] Hoàn tất kiểm tra.", "INFO")
+                    else:
+                        self._log(f"⏭️ Còn {int(remaining_time)}s là hết giờ Train → Bỏ qua mời đội, ưu tiên về bán đồ.", "INFO")
+                
+            # ⭐ RESUME — trả về để vòng lặp chính chạy P1 → P2 rồi quay lại
+            if self.resume_pending:
+                self.resume_pending = False
+                return "RESUME"
+                
             elapsed = time.time() - start
             remaining = int(total_seconds - elapsed)
             self.countdown_signal.emit(self.emu_id, remaining)
@@ -1143,6 +1223,7 @@ class AutoRunnerThread(QThread):
                 return False
             if res == "RESUME": return "RESUME"
             if res == "SELL":   return "SELL"
+            if res == "SKIP":   return "SKIP"  # ⭐ FIX: Phải trả về SKIP để vòng lặp chính continue
             return True
 
         try:
@@ -1152,6 +1233,10 @@ class AutoRunnerThread(QThread):
             while not self._should_stop():
                 loop_count += 1
                 self._log(f"🔁 ===== VÒNG LẶP #{loop_count} =====")
+                # ⭐ v25.9: Reset bước + emit cycle info
+                self._cycle_num = loop_count
+                self._step_count = 0
+                self._user_info(f"🔁 ═══ Bắt đầu chu kỳ #{loop_count} ═══")
 
                 # ⭐ FIX: Bật lại P56 (P6) đầu mỗi vòng lặp để bắt Disconnect lúc Train
                 self._log("👁️ Bật P6 — chuẩn bị train")
@@ -1313,6 +1398,7 @@ class AutoRunnerThread(QThread):
                 return False
             if res == "RESUME": return "RESUME"
             if res == "SELL":   return "SELL"
+            if res == "SKIP":   return "SKIP"  # ⭐ FIX: Phải trả về SKIP
             return True
 
         try:
@@ -1416,6 +1502,9 @@ class AutoRunnerThread(QThread):
             while not self._should_stop():
                 loop_count += 1
                 self._log(f"🔁 ===== VÒNG LẶP #{loop_count} =====")
+                self._cycle_num = loop_count
+                self._step_count = 0
+                self._user_info(f"🔁 ═══ Bắt đầu chu kỳ #{loop_count} ═══")
 
                 # [1] ⭐ Bật P6 đầu vòng lặp (chỉ quét Trọng Thương)
                 self._log("👁️ Bật P6 — đầu vòng lặp")
@@ -1856,18 +1945,15 @@ class CharInfoThread(QThread):
         from team_manager import TeamManager
         tm = TeamManager(adb_ctrl=self.adb)
 
-        # ⭐ Đọc lần đầu
+        # ⭐ Đọc lần đầu (chỉ đọc Tên)
         try:
             new_name = tm.read_char_name(emu_id=self.emu_id)
             if new_name:
                 self._name_cached = new_name
-            new_level = tm.read_char_level(emu_id=self.emu_id)
-            if new_level > 0:
-                self._level_cached = new_level
             self._read_done = True
             logging.info(
-                f"[CharInfo {self.emu_id}] ✅ Đã đọc xong: "
-                f"'{self._name_cached}' Lv{self._level_cached}")
+                f"[CharInfo {self.emu_id}] ✅ Đã đọc xong tên: "
+                f"'{self._name_cached}'")
         except Exception as e:
             logging.warning(f"[CharInfo {self.emu_id}] Lỗi đọc: {e}")
 
@@ -1877,7 +1963,7 @@ class CharInfoThread(QThread):
                 self.info_signal.emit(
                     self.emu_id,
                     self._name_cached or "—",
-                    int(self._level_cached))
+                    0)
             except Exception:
                 pass
 
@@ -1918,8 +2004,9 @@ class MouseMonitorThread(QThread):
         def cb(hwnd, _):
             if not win32gui.IsWindowVisible(hwnd):
                 return True
-            if win32gui.IsIconic(hwnd):
-                return True
+            # ⭐ FIX: KHÔNG bỏ qua cửa sổ minimized (IsIconic) để có thể tìm thấy và kéo vào Dashboard
+            # if win32gui.IsIconic(hwnd):
+            #     return True
             title = win32gui.GetWindowText(hwnd).lower()
             if 'ldplayer' in title or 'leidian' in title:
                 try:
@@ -2329,7 +2416,7 @@ class FullWindowOverlay(QWidget):
         self._bg_frame = QFrame(self)
         self._bg_frame.setStyleSheet(
             "QFrame { background-color: rgba(0, 0, 0, 0);"
-            " border: 3px solid rgba(76, 175, 80, 220); }")
+            " border: 2px solid rgba(76, 175, 80, 220); }") # ⭐ Giảm từ 3px xuống 2px
 
         # ⭐ Label "ĐANG AUTO" ở góc trên trái
         self.lbl_status = QLabel("🔄 ĐANG AUTO", self)
@@ -2356,14 +2443,37 @@ class FullWindowOverlay(QWidget):
         self.lbl_status.adjustSize()
         self.lbl_status.move(10, 10)
         
-        # ⭐ Căn chỉnh thanh chữ lướt đúng khung đỏ (tránh icon và nút X)
+        # ⭐ FIX: Tự động ẩn thanh chữ lướt và thu nhỏ Label khi là Tab Phụ
         if hasattr(self, 'lbl_marquee'):
-            x_start = 310  # Điểm bắt đầu: Cách mép trái 310px (để tránh icon LDPlayer)
-            x_end = self.width() - 450 # Điểm kết thúc: Cách mép phải 450px (tránh nút thu nhỏ/đóng)
-            marquee_w = max(100, x_end - x_start) # Chiều rộng khung chữ
-            
-            # Đặt vị trí (x_start, y=2 để nằm giữa thanh tiêu đề)
-            self.lbl_marquee.setGeometry(x_start, 2, marquee_w, 22)
+            if self.width() < 600:
+                self.lbl_marquee.hide()
+                self.lbl_status.setStyleSheet(
+                    "QLabel { "
+                    "   background-color: rgba(34, 197, 94, 230); "
+                    "   color: white; "
+                    "   font-weight: bold; "
+                    "   font-size: 11px; "
+                    "   padding: 2px 6px; "
+                    "   border-radius: 4px; "
+                    "}")
+            else:
+                self.lbl_marquee.show()
+                self.lbl_status.setStyleSheet(
+                    "QLabel { "
+                    "   background-color: rgba(34, 197, 94, 230); "
+                    "   color: white; "
+                    "   font-weight: bold; "
+                    "   font-size: 14px; "
+                    "   padding: 4px 12px; "
+                    "   border-radius: 4px; "
+                    "}")
+                # Căn chỉnh thanh chữ lướt đúng khung đỏ (tránh icon và nút X)
+                x_start = 310  # Điểm bắt đầu: Cách mép trái 310px
+                x_end = self.width() - 450 # Điểm kết thúc: Cách mép phải 450px
+                marquee_w = max(100, x_end - x_start) # Chiều rộng khung chữ
+                
+                # Đặt vị trí (x_start, y=2 để nằm giữa thanh tiêu đề)
+                self.lbl_marquee.setGeometry(x_start, 2, marquee_w, 22)
             
         super().resizeEvent(event)
 
@@ -2373,6 +2483,273 @@ class FullWindowOverlay(QWidget):
 
     def detach_from_ldplayer(self):
         pass           # Không có gì để detach
+
+
+# ====================================================================
+# ⭐ v26.0: SWAP OVERLAY — Lớp phủ trong suốt cho Tab Phụ
+# - Phủ lên cửa sổ LDPlayer của Tab Phụ
+# - Bắt sự kiện double-click → emit swap_requested(emu_id)
+# - Chặn click đơn để tránh user vô tình click vào game
+# ====================================================================
+class SwapOverlay(QWidget):
+    swap_requested = pyqtSignal(str)   # emu_id
+
+    def __init__(self, emu_id, parent=None):
+        super().__init__(parent)
+        self.emu_id = emu_id
+        self.setWindowFlags(
+            Qt.WindowStaysOnTopHint |
+            Qt.FramelessWindowHint |
+            Qt.Tool)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setCursor(Qt.PointingHandCursor)
+
+        # Label hướng dẫn (mờ)
+        self._hint = QLabel(
+            f"Tab Phụ - Acc {emu_id}\n\n🖱️ Click Radio [Tab {emu_id}] để đưa lên Tab Chính",
+            self)
+        self._hint.setAlignment(Qt.AlignCenter)
+        self._hint.setStyleSheet(
+            "QLabel { color: rgba(255,255,255,180); "
+            "background-color: rgba(0,0,0,90); "
+            "font-size: 16px; font-weight: bold; "
+            "border: 2px solid rgba(34,197,94,150); "
+            "border-radius: 6px; padding: 10px; }")
+        self._hint.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._hint.setGeometry(0, 0, self.width(), self.height())
+
+    def mouseDoubleClickEvent(self, event):
+        # ⭐ FIX: Vô hiệu hóa double-click để tránh việc user click nhầm
+        # làm Tool tự động swap tab liên tục. Việc đổi tab sẽ do nút Radio đảm nhận.
+        pass
+
+
+# ====================================================================
+# ⭐ v26.0: WINDOW ARRANGER THREAD — Ép vị trí LDPlayer vào khung Dashboard
+# - Chạy mỗi 200ms
+# - Lấy toạ độ khung Game từ MainWindow
+# - Ép từng cửa sổ LDPlayer vào đúng vị trí Main/Sub
+# - Loại bỏ title bar (Borderless) để khít khung
+# ====================================================================
+class WindowArrangerThread(QThread):
+    def __init__(self, main_window, parent=None):
+        super().__init__(parent)
+        self.main_window = main_window
+        self._running = True
+        self._original_styles = {}   # {hwnd: original_style}
+        self._original_exstyles = {}
+
+    def _interruptible_sleep(self, seconds):
+        end = time.time() + seconds
+        while time.time() < end:
+            if not self._running:
+                return False
+            time.sleep(0.05)
+        return True
+
+    @staticmethod
+    def _make_borderless(hwnd, state_dict_styles, state_dict_ex):
+        """Loại bỏ title bar + border + resize frame."""
+        try:
+            import win32gui
+            import win32con
+            style = win32gui.GetWindowLong(hwnd, win32con.GWL_STYLE)
+            exstyle = win32gui.GetWindowLong(hwnd, win32con.GWL_EXSTYLE)
+
+            if hwnd not in state_dict_styles:
+                state_dict_styles[hwnd] = style
+                state_dict_ex[hwnd] = exstyle
+
+            # Bỏ CAPTION, THICKFRAME — KHÔNG DÙNG WS_POPUP (để có thể minimize)
+            new_style = style & ~(win32con.WS_CAPTION
+                                   | win32con.WS_THICKFRAME
+                                   | win32con.WS_SYSMENU
+                                   | win32con.WS_MAXIMIZEBOX)
+            # ⭐ FIX: CHỈ apply khi style thực sự thay đổi → tránh chớp mỗi 200ms
+            if new_style != style:
+                win32gui.SetWindowLong(hwnd, win32con.GWL_STYLE, new_style)
+                win32gui.SetWindowPos(hwnd, 0, 0, 0, 0, 0,
+                                      win32con.SWP_NOMOVE | win32con.SWP_NOSIZE |
+                                      win32con.SWP_NOZORDER | win32con.SWP_FRAMECHANGED)
+        except Exception:
+            pass
+
+    @staticmethod
+    def _restore_border(hwnd, state_dict_styles, state_dict_ex):
+        """Phục hồi title bar gốc."""
+        try:
+            import win32gui
+            import win32con
+            if hwnd in state_dict_styles:
+                win32gui.SetWindowLong(
+                    hwnd, win32con.GWL_STYLE, state_dict_styles[hwnd])
+                win32gui.SetWindowLong(
+                    hwnd, win32con.GWL_EXSTYLE, state_dict_ex[hwnd])
+                state_dict_styles.pop(hwnd, None)
+                state_dict_ex.pop(hwnd, None)
+        except Exception:
+            pass
+
+    def run(self):
+        try:
+            import win32gui
+            import win32con
+        except ImportError:
+            logging.warning("[Arranger] Không import được win32 — dừng")
+            return
+
+        logging.info("[Arranger] 👁️ Window Arranger started")
+
+        while self._running:
+            try:
+                mw = self.main_window
+                # Chỉ chạy khi tool đang visible, KHÔNG minimize + có ít nhất 1 acc
+                # ⭐ FIX: Nếu đang ẩn LD do click app khác (_is_ld_hidden_by_focus=True) 
+                # thì TUYỆT ĐỐI KHÔNG gọi SetWindowPos (tránh SWP_SHOWWINDOW bật lại)
+                if (not mw.isVisible() or mw.isMinimized()
+                        or not mw.dashboard_mode
+                        or not mw.main_emu_id
+                        or getattr(mw, '_is_ld_hidden_by_focus', False)):
+                    self._interruptible_sleep(0.2)
+                    continue
+                
+                # ⭐ FIX: Không làm gì cả nếu Tool đang Minimize
+                if mw.isMinimized():
+                    self._interruptible_sleep(0.2)
+                    continue
+                
+                # ⭐ FIX: Nếu chuyển sang App khác, gỡ TOPMOST
+                import win32gui
+                import win32con
+                fg_hwnd = win32gui.GetForegroundWindow()
+                root_hwnd = win32gui.GetAncestor(fg_hwnd, win32con.GA_ROOT)
+                if not root_hwnd:
+                    root_hwnd = fg_hwnd
+                    
+                fg_title = (win32gui.GetWindowText(fg_hwnd) or "").lower()
+                root_title = (win32gui.GetWindowText(root_hwnd) or "").lower()
+                
+                is_fg_ours = ('ldplayer' in fg_title or 'leidian' in fg_title or 
+                              'ldplayer' in root_title or 'leidian' in root_title or 
+                              int(root_hwnd) == int(mw.winId()) or int(fg_hwnd) == int(mw.winId()))
+                
+                # ⭐ FIX: Không can thiệp TOPMOST trong Thread liên tục để tránh chớp nháy.
+                # Việc bật/tắt TOPMOST do _on_foreground_changed quản lý.
+
+                rects = mw._calculate_dashboard_rects()
+                if rects is None:
+                    self._interruptible_sleep(0.2)
+                    continue
+
+                main_emu = mw.main_emu_id
+                # ⭐ FIX: Nếu chưa có main_emu (lúc mới quét) thì bỏ qua không ép vị trí
+                if not main_emu:
+                    self._interruptible_sleep(0.2)
+                    continue
+                    
+                # Tập hợp các acc cần xếp
+                arranged_hwnds = set()
+
+                # ── 1. Ép Main ──
+                if main_emu:
+                    hwnd_main = mw._get_ldplayer_hwnd(main_emu)
+                    if hwnd_main:
+                        # ⭐ Phục hồi nếu đang bị thu nhỏ
+                        if win32gui.IsIconic(hwnd_main):
+                            win32gui.ShowWindow(hwnd_main, win32con.SW_RESTORE)
+                            # Xóa cache ép _make_borderless chạy lại (chống khoảng đen)
+                            self._original_styles.pop(hwnd_main, None)
+                            self._original_exstyles.pop(hwnd_main, None)
+                            
+                        x, y, w, h = rects['main']
+                        self._make_borderless(
+                            hwnd_main, self._original_styles,
+                            self._original_exstyles)
+                        
+                        try:
+                            # ⭐ FIX: Dùng SWP_NOZORDER để không thay đổi thứ tự hiển thị
+                            # (Tránh việc kéo LDPlayer đè lên Overlay gây chớp nháy)
+                            win32gui.SetWindowPos(
+                                hwnd_main, 0, x, y, w, h,
+                                win32con.SWP_SHOWWINDOW | win32con.SWP_NOACTIVATE | win32con.SWP_NOZORDER
+                            )
+                        except Exception as e:
+                            logging.warning(
+                                f"[Arranger] ⚠️ SetWindowPos FAIL (main) "
+                                f"hwnd={hwnd_main}: {e} — có thể do Tool chạy "
+                                f"quyền Admin nhưng LDPlayer chạy quyền User")
+                        arranged_hwnds.add(hwnd_main)
+
+                # ── 2. Ép các Sub ──
+                sub_emu_list = mw.get_sub_emu_ids()[:3]
+                sub_keys = ['sub1', 'sub2', 'sub3']
+                for idx, emu_id in enumerate(sub_emu_list):
+                    if idx >= len(sub_keys):
+                        break
+                    hwnd_sub = mw._get_ldplayer_hwnd(emu_id)
+                    
+                    # ⭐ FIX: Nếu cửa sổ Sub bị trùng HWND với cửa sổ Main (do lỗi nhận diện)
+                    # thì bỏ qua, tuyệt đối không kéo cửa sổ Main xuống vị trí Sub
+                    if not hwnd_sub or hwnd_sub == hwnd_main:
+                        continue
+                        
+                    if win32gui.IsIconic(hwnd_sub):
+                        win32gui.ShowWindow(hwnd_sub, win32con.SW_RESTORE)
+                        
+                    x, y, w, h = rects[sub_keys[idx]]
+                    self._make_borderless(
+                        hwnd_sub, self._original_styles,
+                        self._original_exstyles)
+                        
+                    try:
+                        # ⭐ FIX: Thêm SWP_FRAMECHANGED để ép cửa sổ tính toán lại vùng hiển thị khít hoàn toàn
+                        win32gui.SetWindowPos(
+                            hwnd_sub, 0, x, y, w, h,
+                            win32con.SWP_SHOWWINDOW | win32con.SWP_NOACTIVATE | win32con.SWP_NOZORDER | win32con.SWP_FRAMECHANGED
+                        )
+                    except Exception as e:
+                        logging.warning(
+                            f"[Arranger] ⚠️ SetWindowPos FAIL (sub) "
+                            f"hwnd={hwnd_sub}: {e} — có thể do Tool chạy "
+                            f"quyền Admin nhưng LDPlayer chạy quyền User")
+                    arranged_hwnds.add(hwnd_sub)
+
+                # ── 3. Ẩn các LDPlayer không có slot (không thuộc main/sub) ──
+                # CHỈ ẩn khi không có slot — tránh user bị bất ngờ
+                # (Bỏ qua để không xung đột với logic _toggle_ld_visibility)
+
+            except Exception as e:
+                logging.debug(f"[Arranger] Lỗi vòng lặp: {e}")
+
+            if not self._interruptible_sleep(0.2):
+                break
+
+        # Cleanup — restore border cho tất cả
+        try:
+            for hwnd in list(self._original_styles.keys()):
+                self._restore_border(
+                    hwnd, self._original_styles, self._original_exstyles)
+        except Exception:
+            pass
+        logging.info("[Arranger] ⏹ Window Arranger stopped")
+
+    def stop(self):
+        self._running = False
+        # ⭐ FIX: Gỡ TOPMOST khỏi tất cả LDPlayer khi dừng
+        try:
+            import win32gui
+            import win32con
+            for hwnd in list(self._original_styles.keys()):
+                win32gui.SetWindowPos(
+                    hwnd, win32con.HWND_NOTOPMOST, 0, 0, 0, 0,
+                    win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE
+                )
+        except Exception:
+            pass
 
 
 # ====================================================================
@@ -2597,9 +2974,14 @@ class MainWindow(QMainWindow):
         except Exception as e:
             logging.warning(f"[GUI] Lỗi load icon: {e}")
 
-        # ⭐ Kéo dài cửa sổ để xem Log rõ hơn
-        self.resize(1200, 850)
+        # ⭐ Ẩn nút Maximize an toàn bằng PyQt
+        self.setWindowFlags(self.windowFlags() & ~Qt.WindowMaximizeButtonHint)
+        
         self.setMinimumSize(1150, 750)
+        self.showMaximized()
+        
+        # ⭐ Ép lại tỷ lệ chia màn hình ngay sau khi cửa sổ hiển thị xong
+        QTimer.singleShot(200, self._apply_splitter_ratio)
 
         self.adb = ADBController()
         self.workers = {}
@@ -2610,8 +2992,13 @@ class MainWindow(QMainWindow):
         self.table_stop_buttons = {}
         self.table_pause_buttons = {}
         self.table_sell_buttons = {}
+        self.table_radios = {}          # ⭐ Lưu Radio Button
+        self.radio_group = QButtonGroup(self) # ⭐ THÊM: Nhóm Radio để đảm bảo chỉ 1 nút được chọn
+        self.visible_emu_ids = []       # ⭐ Danh sách tối đa 4 tab hiển thị
         self.emitter = LogSignalEmitter()
         self.emitter.log_signal.connect(self.append_log)
+        # ⭐ v25.9: Connect user log
+        self.emitter.user_log_signal.connect(self.append_user_log)
         # ⭐ v23.18: Bỏ status_signal — không còn HP/MP
 
         self._busy = False
@@ -2642,6 +3029,9 @@ class MainWindow(QMainWindow):
         # ⭐ v23.19: Chu kỳ per-acc (spinbox trong bảng)
         self.table_cycle_spins = {}        # {emu_id: QSpinBox}
         self.account_cycles = {}           # {emu_id: int (phút)}
+        # ⭐ MỚI: Checkbox Mời Tổ Đội per-acc
+        self.table_team_invite_checkboxes = {}   # {emu_id: QCheckBox}
+        self.account_team_invite = {}            # {emu_id: bool}
         # ⭐ v23.21: Ẩn/hiện LDPlayer per-acc
         self.table_eye_buttons = {}        # {emu_id: QPushButton}
         self.ld_hidden_states = {}         # {emu_id: bool} — True = đang ẩn
@@ -2665,6 +3055,25 @@ class MainWindow(QMainWindow):
         self._session_start_time = None   # None = chưa Play lần nào
         self._usage_timer = None           # QTimer update label
 
+        # ⭐ v26.0: DASHBOARD STATE
+        self.dashboard_mode = True          # True = Dashboard 3/4-1/4
+        self.main_emu_id = None             # Acc đang ở Tab Chính
+        self.sub_emu_ids = []               # Danh sách acc ở Tab Phụ (tối đa 3)
+        self.detected_devices = []          # Danh sách acc vừa quét thấy (dùng để xếp trước khi Play)
+        self.swap_overlays = {}             # {emu_id: SwapOverlay}
+        self._window_arranger_thread = None # WindowArrangerThread
+        self.game_panel = None              # Widget vùng Game (3/4 trái)
+        self.tool_panel = None              # Widget vùng Tool (1/4 phải)
+        self._dashboard_splitter = None     # QSplitter chính
+        # ⭐ Auto-scan timer: tự dò LDPlayer mỗi 10s nếu chưa có acc
+        self._auto_scan_timer = None
+        self._is_topmost = True # ⭐ Mặc định bật TOPMOST
+        self._last_minimized_state = False # ⭐ Lưu trạng thái Minimize trước đó
+        self._is_handling_event = False # ⭐ Cờ chống đệ quy Minimize
+        self._is_ld_hidden_by_focus = False # ⭐ Cờ ẩn LD khi click app khác
+        self._is_swapping = False # ⭐ Cờ chống loop khi Swap Tab
+        self._is_popup_open = False # ⭐ Cờ chống ẩn LD khi có popup
+
         self.apply_dark_theme()
         self.init_ui()
         self._setup_logging_bridge()
@@ -2677,7 +3086,19 @@ class MainWindow(QMainWindow):
         # ⭐ v25.7: Xóa screenshots khi đăng nhập thành công (giảm dung lượng)
         clear_all_screenshots()
         
-        QTimer.singleShot(200, self.refresh_emulators)
+        # ⭐ FIX: Tăng lên 1500ms để chờ giao diện PyQt render xong kích thước khung Game
+        # trước khi tiến hành quét và tự động sắp xếp LDPlayer
+        QTimer.singleShot(1500, self.refresh_emulators)
+        # ⭐ Auto-scan định kỳ 10s/lần: nếu LDPlayer được mở SAU khi tool
+        # đã chạy → tự phát hiện và xếp vào Dashboard mà không cần bấm Quét
+        self._auto_scan_timer = QTimer(self)
+        self._auto_scan_timer.timeout.connect(self._auto_scan_if_needed)
+        self._auto_scan_timer.start(10000)
+        
+        # ⭐ FIX: Timer "tuần tra" Foreground liên tục (đề phòng Hook miss event)
+        self._fg_poll_timer = QTimer(self)
+        self._fg_poll_timer.timeout.connect(self._poll_foreground_focus)
+        self._fg_poll_timer.start(200)
 
     def _setup_logging_bridge(self):
         try:
@@ -2749,10 +3170,7 @@ class MainWindow(QMainWindow):
         windows = []
 
         def cb(hwnd, _):
-            if not win32gui.IsWindowVisible(hwnd):
-                return True
-            if win32gui.IsIconic(hwnd):
-                return True
+            # ⭐ FIX: Bỏ check IsWindowVisible và IsIconic để tìm được cả cửa sổ Minimize/Hidden
             title = win32gui.GetWindowText(hwnd).lower()
             if 'ldplayer' in title or 'leidian' in title:
                 # ⭐ v23.24: Loại trừ console/CMD
@@ -2771,7 +3189,8 @@ class MainWindow(QMainWindow):
                     br = win32gui.ClientToScreen(hwnd, (cr[2], cr[3]))
                     w = br[0] - tl[0]
                     h = br[1] - tl[1]
-                    if w > 500 and h > 400:
+                    # ⭐ FIX: Hạ kích thước tối thiểu để không bị bỏ sót cửa sổ Sub
+                    if w > 100 and h > 100:
                         windows.append((tl, br, w, h, hwnd))
                 except Exception:
                     pass
@@ -2815,12 +3234,19 @@ class MainWindow(QMainWindow):
 
     def _find_window_for_emu(self, emu_id):
         """
-        ⭐ FIX: Map emu_id → LDPlayer window DỰA TRÊN TITLE 100%.
-        Bỏ hoàn toàn fallback theo index để tránh nhầm cửa sổ khi mở nhiều acc.
+        ⭐ FIX: Map emu_id → LDPlayer window DỰA TRÊN TITLE (startswith).
+        - Nếu chỉ có ĐÚNG 1 cửa sổ LDPlayer đang mở → trả về luôn (bỏ qua check title).
+        - Ngược lại: match theo idx với startswith("ldplayer").
         """
         windows = self._find_all_ldplayer_windows()
         if not windows:
             return None
+
+        # ⭐ Nếu chỉ có đúng 1 cửa sổ LDPlayer đang mở → trả về luôn
+        if len(windows) == 1:
+            tl, br, w, h, hwnd = windows[0]
+            logging.info(f"[WinMap] Chỉ có 1 LDPlayer → auto-match cho {emu_id}")
+            return (tl, br, w, h)
 
         expected_idx = self._get_emu_index_from_id(emu_id)
 
@@ -2828,23 +3254,26 @@ class MainWindow(QMainWindow):
             import win32gui
             for tl, br, w, h, hwnd in windows:
                 title = win32gui.GetWindowText(hwnd).strip().lower()
-                # Case 1: idx=0 → title chính xác là "ldplayer"
-                if expected_idx == 0 and title == "ldplayer":
-                    return (tl, br, w, h)
+                if not title.startswith("ldplayer"):
+                    continue
+                if expected_idx == 0:
+                    if title == "ldplayer" or title.startswith("ldplayer ") or title.startswith("ldplayer-"):
+                        return (tl, br, w, h)
                 if expected_idx > 0:
-                    # Case 2: idx>0 → title "ldplayer-1", "ldplayer 1", "ldplayer1"
-                    if (f"-{expected_idx}" in title
-                            or f"ldplayer {expected_idx}" in title
-                            or title == f"ldplayer{expected_idx}"):
+                    if (f"ldplayer-{expected_idx}" in title 
+                        or f"ldplayer {expected_idx}" in title
+                        or title.startswith(f"ldplayer{expected_idx}")):
                         return (tl, br, w, h)
         except Exception as e:
             logging.warning(f"[WinMap] Lỗi match title: {e}")
 
-        # ⭐ NẾU KHÔNG KHỚP TÊN, TRẢ VỀ NONE ĐỂ TRÁNH VẼ NHẦM
         logging.warning(f"[WinMap] ⚠️ Không tìm thấy cửa sổ cho {emu_id} (Title không khớp)")
         return None
 
     def _show_overlay(self, emu_id):
+        # ⭐ FIX: Xóa cờ ẩn do mất focus (nếu có) để Overlay không bị tự động hide
+        self._is_ld_hidden_by_focus = False
+        
         if emu_id not in self.overlays:
             ov = FullWindowOverlay()
             # ⭐ v25.0: Không connect stop_clicked — không có nút DỪNG trên overlay
@@ -2852,14 +3281,16 @@ class MainWindow(QMainWindow):
         self.overlay_last_states[emu_id] = True
 
         ov = self.overlays[emu_id]
-        ov.show()
-        ov.raise_()
-        self._position_overlay(emu_id)
+        # ⭐ FIX: Đặt vị trí TRƯỚC khi show → overlay xuất hiện đúng chỗ, không nhảy
+        self._reposition_overlay(emu_id)
+        if not ov.isVisible():
+            ov.show()
+            ov.raise_()
 
         if emu_id not in self.overlay_pos_timers:
             t = QTimer(self)
             t.timeout.connect(lambda eid=emu_id: self._reposition_overlay(eid))
-            t.start(10)
+            t.start(100)  # ⭐ FIX: 50ms → 100ms — giảm tải và bớt chớp
             self.overlay_pos_timers[emu_id] = t
 
     def _hide_overlay(self, emu_id):
@@ -2881,47 +3312,62 @@ class MainWindow(QMainWindow):
         self.overlay_last_states.pop(emu_id, None)
 
     def _reposition_overlay(self, emu_id):
+        """
+        ⭐ FIX: Bám vào khung Dashboard, luôn hiển thị nếu Tool không bị thu nhỏ.
+        """
         ov = self.overlays.get(emu_id)
         if ov is None or emu_id not in self.auto_workers:
             return
         try:
-            import win32gui
-            
-            # ⭐ BẢO VỆ 1: Nếu Tool đang được click -> Ẩn Overlay tuyệt đối
-            if self.isActiveWindow():
-                if ov.isVisible(): 
+            # BẢO VỆ 1: Tool minimize / ẩn / MẤT FOCUS → ẩn overlay
+            # ⭐ FIX: Thêm check _is_ld_hidden_by_focus để Timer ko tự show lại
+            if (self.isMinimized() or not self.isVisible() 
+                    or getattr(self, '_is_ld_hidden_by_focus', False)):
+                if ov.isVisible():
                     ov.hide()
                 return
-            
-            fg_hwnd = win32gui.GetForegroundWindow()
-            if not fg_hwnd:
+
+            # BÁM VÀO KHUNG DASHBOARD
+            rects = self._calculate_dashboard_rects()
+            if rects is None:
                 return
-                
-            GA_ROOT = 2
-            fg_root = win32gui.GetAncestor(fg_hwnd, GA_ROOT) or fg_hwnd
-            tool_hwnd = int(self.winId())
-            
-            # ⭐ BẢO VỆ 2: Nếu cửa sổ gốc của Foreground chính là Tool -> Ẩn
-            if int(fg_root) == tool_hwnd:
-                if ov.isVisible(): 
-                    ov.hide()
+
+            # Xác định vị trí khung của emu này
+            if emu_id == self.main_emu_id:
+                slot_rect = rects.get('main')
+            else:
+                sub_keys = ['sub1', 'sub2', 'sub3']
+                try:
+                    idx = self.sub_emu_ids.index(emu_id)
+                except ValueError:
+                    if ov.isVisible():
+                        ov.hide()
+                    return
+                if idx >= len(sub_keys):
+                    if ov.isVisible():
+                        ov.hide()
+                    return
+                slot_rect = rects.get(sub_keys[idx])
+
+            if slot_rect is None:
                 return
-            
-            # ⭐ BẢO VỆ 3: Nếu Foreground KHÔNG PHẢI là LDPlayer -> Ẩn
-            hwnd_ld = self._get_ldplayer_hwnd(emu_id)
-            if hwnd_ld is None or (int(fg_root) != int(hwnd_ld) and int(fg_hwnd) != int(hwnd_ld)):
-                if ov.isVisible(): 
-                    ov.hide()
-                return
-                
-            # 4. Nếu LDPlayer đang active -> Hiện và bám vị trí
-            rect = self._find_window_for_emu(emu_id)
-            if rect:
-                tl, br, w, h = rect
-                ov.setGeometry(tl[0], tl[1], w, h)
-                if not ov.isVisible(): 
+            x, y, w, h = slot_rect
+            try:
+                from PyQt5.QtCore import QRect
+                new_geom = QRect(x, y, w, h)
+                # ⭐ FIX: Chỉ setGeometry khi vị trí THAY ĐỔI thật (tránh repaint 50ms)
+                if ov.geometry() != new_geom:
+                    ov.setGeometry(new_geom)
+                if not ov.isVisible():
                     ov.show()
-                ov.raise_()
+                    ov.raise_()
+                
+                # ⭐ FIX: Ép Overlay lên HWND_TOPMOST bằng Win32 để không bị LDPlayer đè
+                import win32gui, win32con
+                win32gui.SetWindowPos(int(ov.winId()), win32con.HWND_TOPMOST, 0, 0, 0, 0, 
+                                      win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE | win32con.SWP_SHOWWINDOW)
+            except Exception:
+                pass
         except Exception:
             pass
 
@@ -2937,6 +3383,29 @@ class MainWindow(QMainWindow):
 
     def _on_overlay_stop(self, emu_id):
         self._stop_auto_worker(emu_id)
+
+    def _set_ld_topmost(self, topmost=True, force=False):
+        """Bật/Tắt TOPMOST cho tất cả LDPlayer (có cờ chống spam)."""
+        if not force and getattr(self, '_is_topmost', None) == topmost:
+            return  # ⭐ Skip khi trạng thái không đổi (trừ khi force=True)
+        self._is_topmost = topmost
+        
+        try:
+            import win32gui
+            import win32con
+            flag = win32con.HWND_TOPMOST if topmost else win32con.HWND_NOTOPMOST
+            active_ids = set(self.auto_workers.keys()) | set(getattr(self, 'detected_devices', []))
+            for emu_id in active_ids:
+                hwnd_ld = self.ld_hwnd_cache.get(emu_id) or self._get_ldplayer_hwnd(emu_id)
+                if hwnd_ld:
+                    try:
+                        win32gui.SetWindowPos(
+                            hwnd_ld, flag, 0, 0, 0, 0,
+                            win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
 
     # ==================================================================
     # ⭐ v23.32: FOREGROUND HOOK — chặn click vào LDPlayer acc đang auto
@@ -2958,93 +3427,212 @@ class MainWindow(QMainWindow):
             logging.warning(f"[FGHook] Không khởi động được: {e}")
             self._fg_hook_thread = None
 
-    def _on_foreground_changed(self, hwnd):
-        """
-        Hook foreground — CHỈ show overlay nếu đang ẩn.
-        - KHÔNG gọi activateWindow() (gây vòng lặp vô hạn).
-        - KHÔNG gọi processEvents() (re-entrant nguy hiểm).
-        - Throttle 500ms tránh spam.
-        """
+    def _force_tool_foreground(self):
+        """Ép Tool lên trên cùng (vượt qua Foreground Lock của Windows)"""
+        try:
+            import win32gui
+            import win32process
+            import win32api
+            
+            tool_hwnd = int(self.winId())
+            fg_hwnd = win32gui.GetForegroundWindow()
+            
+            # Thủ thuật AttachThreadInput để vượt rào chặn của Windows
+            fg_thread = win32process.GetWindowThreadProcessId(fg_hwnd)[0]
+            cur_thread = win32api.GetCurrentThreadId()
+            
+            if fg_thread != cur_thread:
+                win32process.AttachThreadInput(fg_thread, cur_thread, True)
+                
+            win32gui.SetForegroundWindow(tool_hwnd)
+            win32gui.BringWindowToTop(tool_hwnd)
+            
+            if fg_thread != cur_thread:
+                win32process.AttachThreadInput(fg_thread, cur_thread, False)
+        except Exception:
+            self.activateWindow()
+            self.raise_()
+
+    def _poll_foreground_focus(self):
+        """Chạy mỗi 200ms: Tự động ẩn LDPlayer nếu phát hiện click sang app khác"""
         if not self.auto_workers:
             return
-
-        # ⭐ Throttle 500ms — tránh event storm khi click liên tục
-        import time as _t
-        now = _t.time()
-        if now - getattr(self, '_last_fg_change_time', 0) < 0.5:
+        if getattr(self, '_is_swapping', False):
             return
-        self._last_fg_change_time = now
+        if getattr(self, '_is_popup_open', False):
+            return
 
         try:
             import win32gui
-
-            # ── 1. Check có phải LDPlayer không ──
-            fg_title = (win32gui.GetWindowText(hwnd) or "").lower()
-            if not ('ldplayer' in fg_title or 'leidian' in fg_title):
-                return
-            exclude_kw = (
-                "auto pro", "auto bot", "universal auto",
-                "than long mobile auto", "ldplayer launcher",
-                "cmd.exe", "administrator:", ".bat", ".py",
-            )
-            if any(kw in fg_title for kw in exclude_kw):
-                return
-
-            # ── 2. Tìm emu_id tương ứng hwnd ──
-            matched_emu_id = None
+            import win32con
             
-            # 1. Check xem HWND này có nằm trong cache không
-            for emu, cached_hwnd in list(self.ld_hwnd_cache.items()) + list(self.ld_saved_hwnds.items()):
-                if cached_hwnd and int(cached_hwnd) == int(hwnd):
-                    matched_emu_id = emu
-                    break
+            fg_hwnd = win32gui.GetForegroundWindow()
+            if not fg_hwnd:
+                return
+                
+            root_hwnd = win32gui.GetAncestor(fg_hwnd, win32con.GA_ROOT) or fg_hwnd
+            fg_title = (win32gui.GetWindowText(fg_hwnd) or "").lower()
+            root_title = (win32gui.GetWindowText(root_hwnd) or "").lower()
+            
+            is_ld = ('ldplayer' in fg_title or 'leidian' in fg_title or 
+                     'ldplayer' in root_title or 'leidian' in root_title)
+            is_tool = (int(root_hwnd) == int(self.winId()) or int(fg_hwnd) == int(self.winId()))
+            
+            # Nếu không phải Tool và cũng không phải LDPlayer => Đang ở app khác
+            if not is_ld and not is_tool:
+                if not getattr(self, '_is_ld_hidden_by_focus', False):
+                    self._hide_ld_for_focus()
+        except Exception:
+            pass
 
-            # 2. Nếu không có trong cache, phân tích Title để tìm ra emu_id
-            if matched_emu_id is None:
+    def _hide_ld_for_focus(self):
+        """Ẩn LDPlayer khi click sang app khác (giả lập Tool bị minimize)"""
+        if getattr(self, '_is_ld_hidden_by_focus', False):
+            return # Đã ẩn rồi thì bỏ qua
+            
+        self._is_ld_hidden_by_focus = True
+        try:
+            import win32gui
+            import win32con
+            # ⭐ FIX: Force gỡ Topmost để chắc chắn bị ẩn xuống dưới cùng
+            self._set_ld_topmost(False, force=True)
+            
+            # Ẩn TOÀN BỘ Overlay (viền xanh đang auto)
+            for ov in self.overlays.values():
+                try: ov.hide()
+                except Exception: pass
+                
+            for ov in self.swap_overlays.values():
+                try: ov.hide()
+                except Exception: pass
+
+            active_ids = (set(self.auto_workers.keys())
+                          | set(getattr(self, 'detected_devices', [])))
+            for emu_id in active_ids:
+                hwnd = (self.ld_hwnd_cache.get(emu_id)
+                        or self._get_ldplayer_hwnd(emu_id))
+                if hwnd:
+                    try:
+                        if win32gui.IsIconic(hwnd):
+                            win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+                        win32gui.ShowWindow(hwnd, win32con.SW_HIDE)
+                    except Exception:
+                        pass
+        except Exception as e:
+            logging.warning(f"[FocusHide] Lỗi: {e}")
+
+    def _show_ld_for_focus(self, force=False):
+        """Hiện lại LDPlayer khi click vào Tool hoặc LDPlayer"""
+        # ⭐ FIX: Nếu force=True (lúc khởi động) thì bỏ qua cờ _is_ld_hidden_by_focus
+        if not force and not getattr(self, '_is_ld_hidden_by_focus', False):
+            return
+        self._is_ld_hidden_by_focus = False
+        try:
+            import win32gui
+            import win32con
+            self._set_ld_topmost(True)
+            rects = self._calculate_dashboard_rects()
+            # ⭐ FIX: Chỉ hiển thị tối đa 4 tab (những tab có trong visible_emu_ids)
+            for emu_id in self.visible_emu_ids:
+                hwnd = (self.ld_hwnd_cache.get(emu_id)
+                        or self._get_ldplayer_hwnd(emu_id))
+                if not hwnd:
+                    continue
                 try:
-                    import win32gui
-                    import re
-                    title = (win32gui.GetWindowText(hwnd) or "").strip().lower()
-                    if "ldplayer" in title:
-                        if title == "ldplayer":
-                            idx = 0
+                    # ⭐ FIX: Phục hồi cửa sổ từ Minimize/Hidden trước khi show
+                    if win32gui.IsIconic(hwnd):
+                        win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+                    win32gui.ShowWindow(hwnd, win32con.SW_SHOWNOACTIVATE)
+                    if rects is not None:
+                        if emu_id == self.main_emu_id:
+                            x, y, w, h = rects['main']
                         else:
-                            match = re.search(r'ldplayer[-\s]*(\d+)', title)
-                            if match:
-                                idx = int(match.group(1))
-                            else:
-                                return # Không khớp thì bỏ qua
-                        
-                        port = 5554 + (idx * 2)
-                        candidate_emu = f"emulator-{port}"
-                        if candidate_emu in self.auto_workers:
-                            matched_emu_id = candidate_emu
-                            self.ld_hwnd_cache[candidate_emu] = hwnd
+                            sub_keys = ['sub1', 'sub2', 'sub3']
+                            try:
+                                idx = self.sub_emu_ids.index(emu_id)
+                                x, y, w, h = rects[sub_keys[idx]]
+                            except (ValueError, IndexError):
+                                continue
+                        win32gui.SetWindowPos(
+                            hwnd, win32con.HWND_TOPMOST, x, y, w, h,
+                            win32con.SWP_SHOWWINDOW | win32con.SWP_NOACTIVATE)
                 except Exception:
                     pass
                     
-            if matched_emu_id is None:
-                return # Không tìm ra chủ sở hữu thì thoát, không vẽ bậy
+            # ⭐ FIX: Hiện lại Overlay auto
+            for emu_id in list(self.overlays.keys()):
+                self._reposition_overlay(emu_id)
+                
+            QTimer.singleShot(100, self._position_swap_overlays)
+        except Exception as e:
+            logging.warning(f"[FocusShow] Lỗi: {e}")
 
-            # ── 3. Show overlay — CHỈ nếu đang ẩn ──
-            ov = self.overlays.get(matched_emu_id)
-            if ov is None:
+    def _on_foreground_changed(self, hwnd):
+        # ⭐ FIX: Chống đệ quy bằng cách so sánh HWND (chính xác hơn debounce 0.5s)
+        if hwnd == getattr(self, '_last_fg_hwnd', None):
+            return
+        self._last_fg_hwnd = hwnd
+
+        # ⭐ Bỏ qua nếu đang trong quá trình Swap Tab (tránh kích hoạt vòng lặp vô hạn)
+        if getattr(self, '_is_swapping', False):
+            return
+
+        # ⭐ Bỏ qua nếu đang có popup (tránh ẩn LDPlayer khi hiện thông báo)
+        if getattr(self, '_is_popup_open', False):
+            return
+
+        try:
+            import win32gui
+            import win32con
+            
+            # ⭐ FIX CRASH: Kiểm tra HWND còn tồn tại không trước khi GetAncestor
+            if not win32gui.IsWindow(hwnd):
+                return
+                
+            fg_title = (win32gui.GetWindowText(hwnd) or "").lower()
+            tool_hwnd = int(self.winId())
+            
+            # ⭐ FIX: Lấy cửa sổ gốc để check chính xác (kể cả khi click vào nút con)
+            root_hwnd = win32gui.GetAncestor(hwnd, win32con.GA_ROOT)
+            if not root_hwnd:
+                root_hwnd = hwnd
+            root_title = (win32gui.GetWindowText(root_hwnd) or "").lower()
+            
+            is_ld = ('ldplayer' in fg_title or 'leidian' in fg_title or 
+                     'ldplayer' in root_title or 'leidian' in root_title)
+            is_tool = (int(root_hwnd) == tool_hwnd or int(hwnd) == tool_hwnd)
+
+            # ⭐ FIX: Bỏ qua nếu đang trong quá trình Swap Tab
+            if getattr(self, '_is_swapping', False):
                 return
 
-            # ⭐ Nếu đã visible → skip (tránh loop)
-            if ov.isVisible():
+            # ⭐ FIX: Ẩn/Hiện LDPlayer theo focus
+            if is_tool:
                 return
 
-            self._position_overlay(matched_emu_id)
-            ov.show()
-            ov.raise_()
-            # ⭐ KHÔNG activateWindow — nó steal foreground → recursion
-            # ⭐ KHÔNG processEvents — dangerous inside signal handler
-            self.overlay_last_states[matched_emu_id] = True
+            if is_ld:
+                # ⭐ FIX: Bỏ qua nếu đang có auto chạy (tránh tự hiển thị đè lên web)
+                if self.auto_workers:
+                    return
+                self._show_ld_for_focus()
+                self._set_ld_topmost(True)
+                
+                active_ids = list(self.auto_workers.keys())
+                for d in getattr(self, 'detected_devices', []):
+                    if d not in active_ids:
+                        active_ids.append(d)
+                        
+                for emu_id in active_ids:
+                    hwnd_ld = self.ld_hwnd_cache.get(emu_id) or self._get_ldplayer_hwnd(emu_id)
+                    if hwnd_ld and win32gui.IsIconic(hwnd_ld):
+                        try: win32gui.ShowWindow(hwnd_ld, win32con.SW_RESTORE)
+                        except Exception: pass
+                QTimer.singleShot(150, self._position_swap_overlays)
+                return
 
-            logging.debug(
-                f"[FGHook] 🛡️ Show overlay '{matched_emu_id}' "
-                f"(hwnd={hwnd}, title='{fg_title}')")
+            # ⭐ App khác được click -> Ẩn LDPlayer
+            self._hide_ld_for_focus()
+
         except Exception as e:
             logging.warning(f"[FGHook] Lỗi _on_foreground_changed: {e}")
 
@@ -3124,6 +3712,8 @@ class MainWindow(QMainWindow):
                 if win32gui.IsIconic(hwnd):
                     import win32con
                     win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+                # ⭐ FIX: Đảm bảo LDPlayer luôn nằm trên cùng
+                win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, 0, 0, 0, 0, win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE)
                 win32gui.SetForegroundWindow(hwnd)
             except Exception:
                 try:
@@ -3152,6 +3742,12 @@ class MainWindow(QMainWindow):
             worker = self.auto_workers.get(emulator_id)
             if worker and worker.is_paused:
                 return
+                
+            # ⭐ FIX KHỰNG: Nếu remaining == -1 -> Hiển thị trạng thái mời đội
+            if remaining_seconds == -1:
+                self._set_status_for_emu(emulator_id, "🤝 Đang mời đội...", "#F59E0B")
+                return
+
             # Lấy cycle của emu này để reset hiển thị
             cycle_min = self.account_cycles.get(
                 emulator_id, DEFAULT_CYCLE_MINUTES)
@@ -3283,10 +3879,10 @@ class MainWindow(QMainWindow):
             short_id = emu_id.rsplit(":", 1)[-1]
 
         for row in range(self.table.rowCount()):
-            item0 = self.table.item(row, 0)
-            if not item0:
+            item1 = self.table.item(row, 1) # ⭐ Đổi sang cột 1
+            if not item1:
                 continue
-            cell_text = item0.text()
+            cell_text = item1.text()
             if cell_text == emu_id or cell_text == short_id:
                 return row
         return -1
@@ -3295,7 +3891,7 @@ class MainWindow(QMainWindow):
         row = self._find_row_by_emu(emu_id)
         if row < 0:
             return
-        status_item = self.table.item(row, 6)   # Cột 6 = Trạng thái
+        status_item = self.table.item(row, 7)   # Cột 7 = Trạng thái
         if status_item:
             status_item.setText(text)
             status_item.setForeground(QColor(color_hex))
@@ -3408,6 +4004,9 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
 
+        # ⭐ Đồng bộ Radio
+        self._sync_radio_buttons()
+
         for emu_id, btn in self.table_stop_buttons.items():
             try:
                 if emu_id in running_ids:
@@ -3416,6 +4015,68 @@ class MainWindow(QMainWindow):
                 else:
                     btn.setEnabled(False)
                     btn.setStyleSheet(self.STOP_DISABLED_STYLE)
+            except Exception:
+                pass
+
+        # ⭐ Phân quyền: Khóa Pause/Sell/Mode/Cycle ở Tab Phụ
+        for emu_id, btn in self.table_pause_buttons.items():
+            try:
+                is_main = (emu_id == self.main_emu_id)
+                is_running = (emu_id in running_ids)
+                worker = self.auto_workers.get(emu_id)
+                is_paused = worker.is_paused if worker else False
+
+                if is_running and is_main:
+                    btn.setEnabled(True)
+                    # Cập nhật lại Icon và Màu sắc tương ứng với trạng thái thực tế
+                    if is_paused:
+                        btn.setText("▶")
+                        btn.setStyleSheet(self.PLAY_ENABLED_STYLE + " padding: 0px; text-align: center;")
+                    else:
+                        btn.setText("II")
+                        btn.setStyleSheet("background-color: #F59E0B; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
+                else:
+                    btn.setEnabled(False)
+                    btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
+            except Exception:
+                pass
+
+        for emu_id, btn in self.table_sell_buttons.items():
+            try:
+                is_main = (emu_id == self.main_emu_id)
+                is_running = (emu_id in running_ids)
+                worker = self.auto_workers.get(emu_id)
+                is_paused = worker.is_paused if worker else False
+                
+                # Sell chỉ được phép khi là Tab Chính, đang chạy, và KHÔNG bị Pause
+                if is_running and is_main and not is_paused:
+                    btn.setEnabled(True)
+                    btn.setStyleSheet("background-color: #EF4444; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
+                else:
+                    btn.setEnabled(False)
+                    btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
+            except Exception:
+                pass
+
+        for emu_id, combo in self.table_mode_combos.items():
+            try:
+                is_main = (emu_id == self.main_emu_id)
+                is_running = (emu_id in running_ids)
+                if is_main and not is_running:
+                    combo.setEnabled(True) # Chỉ mở khóa khi là Tab Chính VÀ chưa chạy
+                else:
+                    combo.setEnabled(False)
+            except Exception:
+                pass
+
+        for emu_id, spin in self.table_cycle_spins.items():
+            try:
+                is_main = (emu_id == self.main_emu_id)
+                is_running = (emu_id in running_ids)
+                if is_main and not is_running:
+                    spin.setEnabled(True) # Chỉ mở khóa khi là Tab Chính VÀ chưa chạy
+                else:
+                    spin.setEnabled(False)
             except Exception:
                 pass
 
@@ -3460,18 +4121,43 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
 
+    # ⭐ v23.19: Lưu chu kỳ per-acc khi user đổi spinbox
+    def _on_cycle_changed(self, emu_id, value):
+        """Lưu chu kỳ (phút) cho từng acc."""
+        try:
+            self.account_cycles[emu_id] = int(value)
+            # ⭐ Live update vào worker đang chạy (nếu có)
+            worker = self.auto_workers.get(emu_id)
+            if worker is not None:
+                worker.config['cycle_minutes'] = int(value)
+            logging.info(f"[Cycle] {emu_id} → {value} phút")
+        except Exception as e:
+            logging.warning(f"[Cycle] Lỗi: {e}")
+
+    # ⭐ MỚI: User tick/bỏ tick checkbox Mời Tổ Đội
+    def _on_team_invite_changed(self, emu_id, checked):
+        """Lưu state Mời Tổ Đội + live update vào worker đang chạy."""
+        try:
+            self.account_team_invite[emu_id] = bool(checked)
+            # ⭐ Live update vào worker đang chạy (nếu có)
+            worker = self.auto_workers.get(emu_id)
+            if worker is not None:
+                worker.config['auto_invite_team'] = bool(checked)
+            logging.info(
+                f"[Team Invite] {emu_id} → "
+                f"{'ON ✅' if checked else 'OFF ❌'}")
+        except Exception as e:
+            logging.warning(f"[Team Invite] Lỗi: {e}")
+
     def _on_char_info_tick(self, emu_id, name, level):
-        """Update tên + cấp độ cho đúng dòng emu_id."""
+        """Update tên cho đúng dòng emu_id (Bỏ cấp độ)."""
         try:
             row = self._find_row_by_emu(emu_id)
             if row < 0:
                 return
-            name_item = self.table.item(row, 1)
+            name_item = self.table.item(row, 2)
             if name_item:
                 name_item.setText(name or "—")
-            lv_item = self.table.item(row, 2)
-            if lv_item:
-                lv_item.setText(str(level) if level > 0 else "—")
         except Exception as e:
             logging.warning(f"[CharInfoTick] Lỗi: {e}")
 
@@ -3636,14 +4322,14 @@ class MainWindow(QMainWindow):
         emu_id = self.cb_chart_emu.currentData()
         self._update_chart(emu_id)
 
-    # ⭐ v23.19: Lưu chu kỳ per-acc khi user đổi spinbox
-    def _on_cycle_changed(self, emu_id, value):
-        """Lưu chu kỳ (phút) cho từng acc."""
-        try:
-            self.account_cycles[emu_id] = int(value)
-            logging.info(f"[Cycle] {emu_id} → {value} phút")
-        except Exception as e:
-            logging.warning(f"[Cycle] Lỗi: {e}")
+    def _set_status_for_emu(self, emu_id, text, color_hex):
+        row = self._find_row_by_emu(emu_id)
+        if row < 0:
+            return
+        status_item = self.table.item(row, 7)   # Cột 7 = Trạng thái
+        if status_item:
+            status_item.setText(text)
+            status_item.setForeground(QColor(color_hex))
 
     # ================================================================
     # ⭐ v23.28: CONFIG PER-ACCOUNT (Map + Bãi riêng mỗi acc)
@@ -3856,38 +4542,52 @@ class MainWindow(QMainWindow):
             return None
 
         windows = []
+        
         def cb(hwnd, _):
-            if win32gui.IsIconic(hwnd):
-                return True
+            # ⭐ FIX: Bỏ check IsWindowVisible để tìm được cửa sổ Minimize/Hidden
             title = win32gui.GetWindowText(hwnd).lower()
-            if 'ldplayer' in title or 'leidian' in title:
-                exclude_kw = ("administrator:", "cmd.exe", "auto pro", "auto bot", "universal auto", 
-                              "than long mobile auto", "ldplayer launcher", "console", ".bat", ".py")
-                if any(kw in title for kw in exclude_kw):
-                    return True
-                try:
-                    cr = win32gui.GetClientRect(hwnd)
-                    w = cr[2] - cr[0]
-                    h = cr[3] - cr[1]
-                    if w > 500 and h > 400:
-                        windows.append(hwnd)
-                except Exception:
-                    pass
+            
+            # ⭐ FIX: Bắt buộc title phải bắt đầu bằng ldplayer hoặc chứa leidian
+            if not title.startswith("ldplayer") and 'leidian' not in title:
+                return True
+                
+            exclude_kw = ("administrator:", "cmd.exe", "auto pro", "auto bot", "universal auto", 
+                          "than long mobile auto", "ldplayer launcher", "console", ".bat", ".py")
+            if any(kw in title for kw in exclude_kw):
+                return True
+            try:
+                cr = win32gui.GetClientRect(hwnd)
+                w = cr[2] - cr[0]
+                h = cr[3] - cr[1]
+                # ⭐ FIX: Hạ kích thước tối thiểu xuống 100px vì cửa sổ Sub có thể bị thu nhỏ
+                if w > 100 and h > 100:
+                    windows.append(hwnd)
+            except Exception:
+                pass
             return True
 
         win32gui.EnumWindows(cb, None)
+
+        # ⭐ FIX: XÓA BỎ HOÀN TOÀN LOGIC AUTO-MATCH.
+        # Việc auto-match khi chỉ thấy 1 cửa sổ dẫn đến việc gán NHẦM HWND
+        # cho acc chưa mở (ví dụ 5556 bị gán nhầm HWND của 5554).
+        # Tool sẽ chỉ dựa vào Title để tìm chính xác cửa sổ.
+
         expected_idx = self._get_emu_index_from_id(emu_id)
 
         try:
             for hwnd_candidate in windows:
                 title = win32gui.GetWindowText(hwnd_candidate).strip().lower()
+                if not title.startswith("ldplayer"):
+                    continue
                 match = False
-                if expected_idx == 0 and title == "ldplayer":
-                    match = True
+                if expected_idx == 0:
+                    if title == "ldplayer" or title.startswith("ldplayer ") or title.startswith("ldplayer-"):
+                        match = True
                 elif expected_idx > 0:
-                    if (f"-{expected_idx}" in title
-                            or f"ldplayer {expected_idx}" in title
-                            or title == f"ldplayer{expected_idx}"):
+                    if (f"ldplayer-{expected_idx}" in title 
+                        or f"ldplayer {expected_idx}" in title
+                        or title.startswith(f"ldplayer{expected_idx}")):
                         match = True
                         
                 if match:
@@ -3898,204 +4598,6 @@ class MainWindow(QMainWindow):
 
         return None
 
-    def _toggle_ld_visibility(self, emu_id):
-        """Toggle ẩn/hiện cửa sổ LDPlayer của emu_id."""
-        try:
-            import win32gui
-            import win32api
-            import win32con
-        except ImportError:
-            QMessageBox.warning(
-                self, "Lỗi",
-                "Thiếu module win32gui — không thể ẩn/hiện LDPlayer.")
-            return
-
-        is_hidden = self.ld_hidden_states.get(emu_id, False)
-
-        # ⭐ v23.26: Ưu tiên HWND đã lưu khi ẩn
-        # Tránh bug: LD ở X=-3000 → _get_ldplayer_hwnd không tìm thấy
-        hwnd = None
-
-        # Nếu đang ẨN → dùng HWND đã lưu (chắc chắn đúng)
-        if is_hidden:
-            hwnd = self.ld_saved_hwnds.get(emu_id)
-            # Verify HWND còn valid
-            if hwnd is not None:
-                try:
-                    if not win32gui.IsWindow(hwnd):
-                        logging.warning(
-                            f"[LDVis] ⚠️ HWND đã lưu không còn valid: {hwnd}")
-                        hwnd = None
-                        self.ld_saved_hwnds.pop(emu_id, None)
-                except Exception:
-                    hwnd = None
-
-        # Nếu chưa có (hoặc đang HIỆN) → tìm mới / dùng cache
-        if hwnd is None:
-            hwnd = self._get_ldplayer_hwnd(emu_id)
-
-        if hwnd is None:
-            QMessageBox.warning(
-                self, "Không tìm thấy",
-                f"Không tìm thấy cửa sổ LDPlayer cho {emu_id}.\n\n"
-                f"Vui lòng bấm '🔍 Quét LDPlayer / ADB' để refresh.")
-            return
-
-        if not is_hidden:
-            # ── ẨN: lưu vị trí gốc → move off-screen ──
-            try:
-                import win32con
-
-                # ⭐ v23.27: Nếu LDPlayer đang MINIMIZE → restore trước
-                # (Windows để cửa sổ minimized ở tọa độ -32000,-32000)
-                if win32gui.IsIconic(hwnd):
-                    logging.info(
-                        f"[LDVis] ↻ LDPlayer {emu_id} đang minimized → restore")
-                    win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
-                    time.sleep(0.3)   # Chờ Windows restore xong
-
-                rect = win32gui.GetWindowRect(hwnd)   # (L, T, R, B)
-                l, t, r, b = rect
-                w = r - l
-                h = b - t
-
-                # ⭐ v23.28: Validate vị trí — nếu vẫn là minimized artifact
-                # (-32000, -32000) hoặc size quá nhỏ → dùng fallback
-                if l < -5000 or t < -5000 or w < 300 or h < 300:
-                    logging.warning(
-                        f"[LDVis] ⚠️ Vị trí không hợp lệ {rect} → dùng fallback")
-                    # ⭐ Fallback về giữa màn hình chính (nhất quán với nhánh HIỆN)
-                    try:
-                        screen_w = win32api.GetSystemMetrics(0)
-                        screen_h = win32api.GetSystemMetrics(1)
-                        w, h = 960, 540
-                        l = (screen_w - w) // 2
-                        t = (screen_h - h) // 2
-                    except Exception:
-                        l, t, w, h = 100, 100, 960, 540
-                    rect = (l, t, l + w, t + h)
-
-                self.ld_saved_positions[emu_id] = rect
-                self.ld_saved_hwnds[emu_id] = hwnd
-
-                # Move sang trái xa (-3000) — vẫn giữ size
-                win32gui.MoveWindow(hwnd, -3000, t, w, h, True)
-                self.ld_hidden_states[emu_id] = True
-                self._update_eye_button_style(emu_id)
-                logging.info(
-                    f"[LDVis] 👁️ Đã ẩn LDPlayer {emu_id} "
-                    f"(hwnd={hwnd}, saved_pos={rect})")
-            except Exception as e:
-                logging.warning(f"[LDVis] Lỗi ẩn: {e}")
-        else:
-            # ── HIỆN: restore vị trí ──
-            try:
-                import win32con
-
-                saved = self.ld_saved_positions.get(emu_id)
-                if saved:
-                    l, t, r, b = saved
-                    w = r - l
-                    h = b - t
-                else:
-                    # Fallback
-                    # ⭐ v23.27: Fallback về giữa màn hình chính
-                    try:
-                        screen_w = win32api.GetSystemMetrics(0)   # SM_CXSCREEN
-                        screen_h = win32api.GetSystemMetrics(1)   # SM_CYSCREEN
-                        w, h = 960, 540
-                        l = (screen_w - w) // 2
-                        t = (screen_h - h) // 2
-                    except Exception:
-                        l, t, w, h = 100, 100, 960, 540
-
-                # ⭐ v23.27: Validate saved position — nếu là minimized artifact
-                # (-32000) hoặc size quá nhỏ → dùng fallback
-                if l < -5000 or t < -5000 or w < 300 or h < 300:
-                    logging.warning(
-                        f"[LDVis] ⚠️ Saved position không hợp lệ "
-                        f"({l}, {t}, {w}x{h}) → dùng fallback")
-                    # ⭐ v23.27: Fallback về giữa màn hình chính
-                    try:
-                        screen_w = win32api.GetSystemMetrics(0)   # SM_CXSCREEN
-                        screen_h = win32api.GetSystemMetrics(1)   # SM_CYSCREEN
-                        w, h = 960, 540
-                        l = (screen_w - w) // 2
-                        t = (screen_h - h) // 2
-                    except Exception:
-                        l, t, w, h = 100, 100, 960, 540
-
-                # ⭐ v23.27: Nếu LD đang minimized → restore trước
-                if win32gui.IsIconic(hwnd):
-                    logging.info(
-                        f"[LDVis] ↻ LDPlayer {emu_id} đang minimized → restore")
-                    win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
-                    time.sleep(0.2)
-
-                # ⭐ Cập nhật vị trí Overlay, nhưng KHÔNG ép buộc show()
-                if emu_id in self.auto_workers:
-                    ov = self.overlays.get(emu_id)
-                    if ov is not None:
-                        try:
-                            ov.setGeometry(l, t, w, h)
-                            # Không gọi ov.show() ở đây để tránh đè lên Tool
-                            self.overlay_last_states[emu_id] = True
-                            logging.info(
-                                f"[LDVis] 🛡️ Đã cập nhật vị trí Overlay "
-                                f"({l}, {t}, {w}x{h}) cho {emu_id}")
-                        except Exception as e:
-                            logging.warning(f"[LDVis] Lỗi force overlay: {e}")
-
-                # ⭐ MoveWindow LDPlayer về vị trí gốc
-                win32gui.MoveWindow(hwnd, l, t, w, h, True)
-
-                # ⭐ v23.27: Đảm bảo LDPlayer hiện rõ (không minimize)
-                win32gui.ShowWindow(hwnd, win32con.SW_SHOW)
-                # ⭐ Không dùng SW_RESTORE nữa vì đã restore ở trên
-
-                # ⭐ Đưa LDPlayer lên foreground — CÁCH AN TOÀN
-                # SetForegroundWindow có thể bị Windows block → dùng trick
-                try:
-                    # Trick: Đưa 1 cửa sổ khác lên trước rồi mới đưa LD lên
-                    # Điều này bypass được giới hạn của Windows
-                    win32gui.SetForegroundWindow(hwnd)
-                except Exception:
-                    try:
-                        win32gui.BringWindowToTop(hwnd)
-                    except Exception:
-                        pass
-
-                self.ld_hidden_states[emu_id] = False
-                self._update_eye_button_style(emu_id)
-                logging.info(
-                    f"[LDVis] 👁️ Đã hiện LDPlayer {emu_id} "
-                    f"tại ({l}, {t}, {w}x{h})")
-            except Exception as e:
-                logging.warning(f"[LDVis] Lỗi hiện: {e}")
-
-    def _update_eye_button_style(self, emu_id):
-        """Cập nhật style nút 👁 theo trạng thái ẩn/hiện."""
-        btn = self.table_eye_buttons.get(emu_id)
-        if btn is None:
-            return
-        is_hidden = self.ld_hidden_states.get(emu_id, False)
-        if is_hidden:
-            # Đang ẩn → nút hiển thị "🚫", màu xám (bấm để HIỆN)
-            btn.setText("🚫")
-            btn.setToolTip(f"LDPlayer [{emu_id}] đang ẨN — bấm để HIỆN")
-            btn.setStyleSheet(
-                "background-color: #6B7280; color: #FFFFFF; "
-                "font-weight: bold; border-radius: 4px; padding: 3px; "
-                "font-size: 14px; border: 1px solid #4B5563;")
-        else:
-            # Đang hiện → nút hiển thị "👁", màu vàng (bấm để ẨN)
-            btn.setText("👁")
-            btn.setToolTip(f"LDPlayer [{emu_id}] đang HIỆN — bấm để ẨN")
-            btn.setStyleSheet(
-                "background-color: #F59E0B; color: #FFFFFF; "
-                "font-weight: bold; border-radius: 4px; padding: 3px; "
-                "font-size: 14px; border: 1px solid #D97706;")
-    
     def _rescue_all_ldplayer(self):
         """
         ⭐ v23.26: Cứu hộ — force hiện TẤT CẢ LDPlayer đang ẩn.
@@ -4149,7 +4651,6 @@ class MainWindow(QMainWindow):
             self.ld_saved_hwnds.pop(emu_id, None)
             self.ld_saved_positions.pop(emu_id, None)
             self.ld_hwnd_cache.pop(emu_id, None)
-            self._update_eye_button_style(emu_id)
 
         if rescued > 0:
             QMessageBox.information(
@@ -4258,12 +4759,7 @@ class MainWindow(QMainWindow):
                 "Auto Runner chỉ hỗ trợ giả lập LDPlayer (ADB).")
             return
 
-        if self.ld_hidden_states.get(emulator_id, False):
-            QMessageBox.warning(
-                self, "LDPlayer đang ẩn",
-                f"LDPlayer [{emulator_id}] đang bị ẩn khỏi màn hình.\n\n"
-                f"Vui lòng bấm nút 🚫 để HIỆN LDPlayer trước khi bắt đầu Auto.")
-            return
+        # ⭐ Đã xóa check LDPlayer bị ẩn
 
         # ⭐ v24.23: Warning khi đang có ≥3 acc chạy (acc thứ 4 trở lên)
         if len(self.auto_workers) >= 3:
@@ -4301,6 +4797,23 @@ class MainWindow(QMainWindow):
         if emulator_id in self.auto_workers:
             return
 
+        # ⭐ FIX: Delay 5s nếu có acc khác vừa mới start (tránh tranh chấp clipboard)
+        now = time.time()
+        last_start = getattr(self, '_last_worker_start_time', 0)
+        
+        if len(self.auto_workers) > 0 and (now - last_start < 5.0):
+            delay = 5.0 - (now - last_start)
+            self._set_status_for_emu(emulator_id, f"⏳ Chờ {delay:.1f}s...", "#F59E0B")
+            self.append_log(
+                time.strftime("%H:%M:%S"), "INFO",
+                f"[Start] ⏳ Delay {delay:.1f}s cho {emulator_id} (tránh trùng lặp clipboard)")
+            
+            # Dùng QTimer để không block UI
+            QTimer.singleShot(int(delay * 1000), lambda: self._start_auto_worker_after_precheck(emulator_id))
+            return
+            
+        self._last_worker_start_time = now
+
         # ⭐ v24.72: Bắt đầu đếm thời gian sử dụng (chỉ lần đầu Play)
         self._start_usage_timer()
 
@@ -4318,6 +4831,8 @@ class MainWindow(QMainWindow):
             emu_id=emulator_id)
         # ⭐ v24.5: Truyền số acc đang chạy để worker tự điều chỉnh
         config['_running_acc_count'] = len(self.auto_workers) + 1
+        config['auto_invite_team'] = self.account_team_invite.get(
+            emulator_id, False)
         if use_train_ui:
             config['start_with_phase_7'] = True
 
@@ -4386,8 +4901,15 @@ class MainWindow(QMainWindow):
             logging.warning(f"[MouseHook] Không đăng ký được hwnd: {e}")
         self._start_mouse_hook()
 
+        # ⭐ FIX: Đảm bảo LDPlayer và Overlay được hiển thị ngay lập tức
+        self._is_ld_hidden_by_focus = False
+        self._show_ld_for_focus(force=True)
         self._show_overlay(emulator_id)
         self._update_running_count_label()
+
+        # ⭐ v26.0: Cập nhật Dashboard slots
+        self._assign_dashboard_slots()
+        self._start_window_arranger()
 
     def _stop_auto_worker(self, emulator_id):
         worker = self.auto_workers.get(emulator_id)
@@ -4419,10 +4941,18 @@ class MainWindow(QMainWindow):
                 # ⭐ FIX: Thêm padding 0px
                 sell_btn.setStyleSheet("background-color: #EF4444; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
         else:
-            if pause_btn:
-                pause_btn.setEnabled(False)
-                pause_btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
-                pause_btn.setText("⏸") # Đổi lại Emoji
+            # ⭐ FIX: Nếu là Tab Chính đang chạy, luôn giữ Enable nút Pause
+            if emu_id == self.main_emu_id and emu_id in self.auto_workers:
+                if pause_btn:
+                    pause_btn.setEnabled(True)
+                    if pause_btn.text() == "⏸":
+                        pause_btn.setStyleSheet("background-color: #F59E0B; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
+            else:
+                if pause_btn:
+                    pause_btn.setEnabled(False)
+                    pause_btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
+                    pause_btn.setText("⏸") # Đổi lại Emoji
+            
             if sell_btn:
                 sell_btn.setEnabled(False)
                 sell_btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
@@ -4464,6 +4994,8 @@ class MainWindow(QMainWindow):
                 new_config = self.get_current_config(
                     use_train_ui=use_train_ui, cycle_min=cycle_min, emu_id=emu_id)
                 new_config['_running_acc_count'] = max(len(self.auto_workers), 1)
+                new_config['auto_invite_team'] = self.account_team_invite.get(
+                    emu_id, False)
                 if use_train_ui:
                     new_config['start_with_phase_7'] = True
                 
@@ -4503,10 +5035,15 @@ class MainWindow(QMainWindow):
             
             if btn:
                 btn.setText("II") 
-                # ⭐ FIX BUG: Disable nút Pause khi đang chạy P1 -> P2 (chờ train)
-                btn.setEnabled(False) 
-                btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
-                btn.setToolTip("Đang chạy P1 -> P2, vui lòng chờ...")
+                # ⭐ FIX: Chỉ disable nếu không phải Tab Chính
+                if emu_id == self.main_emu_id:
+                    btn.setEnabled(True)
+                    btn.setStyleSheet("background-color: #F59E0B; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
+                    btn.setToolTip("Tạm dừng đếm ngược để thao tác tay")
+                else:
+                    btn.setEnabled(False) 
+                    btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
+                    btn.setToolTip("Chỉ Tab Chính mới được Pause")
             if sell_btn:
                 # ⭐ FIX: Không bật Sell ngay. Chờ chạy xong P1, P2 thì thread sẽ gửi signal để bật
                 sell_btn.setEnabled(False)
@@ -4629,7 +5166,17 @@ class MainWindow(QMainWindow):
         msg.setTextFormat(Qt.RichText)
         msg.setText(body)
         msg.setStandardButtons(QMessageBox.Ok)
-        msg.exec_()
+        
+        # ⭐ MỚI: Di chuyển sang phải, ép TOPMOST và chặn ẩn LDPlayer
+        msg.setWindowFlags(msg.windowFlags() | Qt.WindowStaysOnTopHint)
+        geo = self.geometry()
+        msg.move(geo.right() - 450, geo.top() + (geo.height() // 2) - 100)
+        
+        self._is_popup_open = True
+        try:
+            msg.exec_()
+        finally:
+            self._is_popup_open = False
 
         self.money_summary.clear()
 
@@ -4676,7 +5223,17 @@ class MainWindow(QMainWindow):
         msg.setTextFormat(Qt.RichText)
         msg.setText(body)
         msg.setStandardButtons(QMessageBox.Ok)
-        msg.exec_()
+        
+        # ⭐ MỚI: Di chuyển sang phải, ép TOPMOST và chặn ẩn LDPlayer
+        msg.setWindowFlags(msg.windowFlags() | Qt.WindowStaysOnTopHint)
+        geo = self.geometry()
+        msg.move(geo.right() - 450, geo.top() + (geo.height() // 2) - 100)
+        
+        self._is_popup_open = True
+        try:
+            msg.exec_()
+        finally:
+            self._is_popup_open = False
 
     def _on_auto_worker_finished(self, emulator_id, reason):
         if emulator_id in self.auto_workers:
@@ -4718,6 +5275,14 @@ class MainWindow(QMainWindow):
             time.strftime("%H:%M:%S"), "WARNING",
             f"⏹ Auto Runner [{emulator_id}] đã dừng ({reason}).")
         self._update_running_count_label()
+
+        # ⭐ v26.1: Reassign Dashboard slot sau khi 1 acc dừng
+        # → Nếu main bị stop, tự đẩy 1 sub lên làm main
+        try:
+            self._assign_dashboard_slots()
+        except Exception as e:
+            logging.warning(f"[Dashboard] Lỗi reassign sau stop: {e}")
+
         # ⭐ FIX CASE 2: Kiểm tra nếu dừng do Disconnect
         if reason == "disconnect":
             msg = QMessageBox(self)
@@ -4758,28 +5323,377 @@ class MainWindow(QMainWindow):
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
         main_layout = QVBoxLayout(central_widget)
-        main_layout.setContentsMargins(10, 10, 10, 10)
-        main_layout.setSpacing(8)
+        main_layout.setContentsMargins(4, 4, 4, 4)
+        main_layout.setSpacing(4)
 
         top_bar = self.create_top_control_bar()
-        main_layout.addWidget(top_bar)
+        main_layout.addWidget(top_bar, stretch=0)
+
+        # ⭐ v26.0: DASHBOARD LAYOUT — QSplitter Horizontal
+        # [Game 3/4 trái]  |  [Tool 1/4 phải]
+        self._dashboard_splitter = QSplitter(Qt.Horizontal)
+        self._dashboard_splitter.setStyleSheet(
+            "QSplitter::handle { background-color: #373a40; width: 2px; }")
+
+        # ── VÙNG TRÁI: GAME (3/4) ──
+        # Chỉ là placeholder — cửa sổ LDPlayer thật sẽ được MoveWindow đè lên
+        self.game_panel = QWidget()
+        self.game_panel.setStyleSheet(
+            "background-color: #0a0a0f; "
+            "border: 2px dashed #2c2e33;")
+        # ⭐ ÉP CỨNG: Game panel không bao giờ được nhỏ hơn 60% màn hình
+        self.game_panel.setMinimumWidth(900) 
+        game_layout = QVBoxLayout(self.game_panel)
+        game_layout.setContentsMargins(0, 0, 0, 0)
+        game_layout.setSpacing(0)
+        self.lbl_game_placeholder = QLabel(
+            "🎮 KHU VỰC GAME (3/4)\n\n"
+            "Cửa sổ LDPlayer sẽ tự động xếp vào đây\n"
+            "khi bấm ▶ Play hoặc 🔍 Quét LDPlayer",
+            self.game_panel)
+        self.lbl_game_placeholder.setAlignment(Qt.AlignCenter)
+        self.lbl_game_placeholder.setStyleSheet(
+            "color: #666; font-size: 16px; font-weight: bold; "
+            "background: transparent; border: none;")
+        game_layout.addWidget(self.lbl_game_placeholder)
+
+        # ── VÙNG PHẢI: TOOL (1/4) ──
+        self.tool_panel = QWidget()
+        tool_layout_inner = QVBoxLayout(self.tool_panel)
+        tool_layout_inner.setContentsMargins(2, 2, 2, 2)
+        tool_layout_inner.setSpacing(4)
 
         character_table_box = self.create_character_table()
 
         self.tab_widget = QTabWidget()
-        self.tab_widget.addTab(self.create_tab_main_activity(), "🎯 Hoạt động chính")
-        self.tab_widget.addTab(self.create_tab_chart(), "📈 Biểu đồ Vàng")
-        self.tab_widget.addTab(self.create_tab_debug(), "⚙️ Quản lý Giả lập & ADB")
+        self.tab_widget.addTab(
+            self.create_tab_main_activity(), "🎯 Hoạt động chính")
+        self.tab_widget.addTab(
+            self.create_tab_chart(), "📈 Biểu đồ Vàng")
+        self.tab_widget.addTab(
+            self.create_tab_debug(), "⚙️ ADB")
 
-        # ⭐ v24.25: Layout khác nhau cho admin vs user
-        if self.is_admin:
-            # Admin: bảng nhỏ (120), tab chiếm phần lớn (log)
-            main_layout.addWidget(character_table_box, stretch=0)
-            main_layout.addWidget(self.tab_widget, stretch=1)
-        else:
-            # User: bảng rộng (chiếm 60%), tab gọn (40%)
-            main_layout.addWidget(character_table_box, stretch=3)
-            main_layout.addWidget(self.tab_widget, stretch=2)
+        tool_layout_inner.addWidget(character_table_box, stretch=0)
+        tool_layout_inner.addWidget(self.tab_widget, stretch=1)
+
+        # ── Gắn vào Splitter ──
+        self._dashboard_splitter.addWidget(self.game_panel)
+        self._dashboard_splitter.addWidget(self.tool_panel)
+
+        # Tỷ lệ Game : Tool = 80/20
+        self._dashboard_splitter.setStretchFactor(0, 4)
+        self._dashboard_splitter.setStretchFactor(1, 1)
+        self._dashboard_splitter.setSizes([4000, 1000])
+        self._dashboard_splitter.setChildrenCollapsible(False)
+
+        # ── Nối signal splitterMoved để update vị trí LDPlayer khi user kéo ──
+        self._dashboard_splitter.splitterMoved.connect(
+            self._on_splitter_moved)
+
+        main_layout.addWidget(self._dashboard_splitter, stretch=1)
+
+    def _apply_splitter_ratio(self):
+        """Tự động tính toán lại kích thước chuẩn xác theo độ phân giải màn hình thực tế."""
+        try:
+            if not hasattr(self, '_dashboard_splitter'):
+                return
+            total_w = self._dashboard_splitter.width()
+            if total_w > 0:
+                # Tỷ lệ Game 80% - Tool 20%
+                game_w = int(total_w * 0.80)
+                tool_w = total_w - game_w
+                self._dashboard_splitter.setSizes([game_w, tool_w])
+                logging.info(f"[Dashboard] Đã ép tỷ lệ màn hình: Game {game_w}px | Tool {tool_w}px")
+        except Exception as e:
+            logging.warning(f"[Dashboard] Lỗi ép tỷ lệ: {e}")
+
+    # ==================================================================
+    # ⭐ v26.2: KHÓA MAXIMIZE — Tool luôn full màn hình
+    # ==================================================================
+
+    # ==================================================================
+    # ⭐ v26.0: DASHBOARD MANAGEMENT METHODS
+    # ==================================================================
+    def _on_splitter_moved(self, pos, index):
+        """User kéo thanh chia → arranger tự động update vị trí."""
+        # Không cần làm gì — arranger thread đã chạy mỗi 200ms
+
+    def _calculate_dashboard_rects(self):
+        """
+        Tính toạ độ các khung Game dựa vào vị trí cửa sổ Tool.
+        Trả về dict {'main': (x,y,w,h), 'sub1':..., 'sub2':..., 'sub3':...}.
+        """
+        try:
+            if not self.game_panel or not self.game_panel.isVisible():
+                return None
+                
+            # ⭐ FIX: Kích thước khung Game phải lớn hơn 100px mới tính (tránh lỗi lúc mới khởi động)
+            if self.game_panel.width() < 100 or self.game_panel.height() < 100:
+                return None
+
+            # Lấy toạ độ tuyệt đối (trên màn hình) của game_panel
+            gp = self.game_panel
+            gp_tl = gp.mapToGlobal(gp.rect().topLeft())
+            gw = gp.width()
+            gh = gp.height()
+
+            gx, gy = gp_tl.x(), gp_tl.y()
+
+            # ⭐ FIX TRÀN TASKBAR: Cắt chiều cao không cho vượt quá màn hình khả dụng
+            screen = QApplication.primaryScreen()
+            if screen:
+                work_area = screen.availableGeometry()
+                max_bottom = work_area.y() + work_area.height()
+                if gy + gh > max_bottom:
+                    gh = max_bottom - gy
+
+            if gw < 100 or gh < 100:
+                return None
+
+            # ⭐ FIX: Luôn mặc định chia khung 75% (Main) và 25% (Sub)
+            # Không tự động full màn hình khi chỉ có 1 tab
+            main_h = int(gh * 0.75)
+            sub_h = gh - main_h
+            
+            # ⭐ FIX: Luôn chia khu vực Sub thành 3 cột bằng nhau. 
+            # Nếu chỉ có 1 hoặc 2 acc, cửa sổ vẫn nằm gọn ở góc trái, 
+            # nhường phần còn lại cho khoảng trống (không bị kéo dãn).
+            sub_w = gw // 3
+            
+            return {
+                'main': (gx, gy, gw, main_h),
+                'sub1': (gx, gy + main_h, sub_w, sub_h),
+                'sub2': (gx + sub_w, gy + main_h, sub_w, sub_h),
+                'sub3': (gx + sub_w * 2, gy + main_h, sub_w, sub_h),
+            }
+        except Exception as e:
+            logging.warning(f"[Dashboard] _calculate_dashboard_rects: {e}")
+            return None
+
+    def get_sub_emu_ids(self):
+        """Trả về danh sách emu_id ở Tab Phụ (loại trừ main_emu_id)."""
+        # ⭐ FIX: Gộp cả acc đang chạy và acc đã quét thấy
+        active_ids = list(self.auto_workers.keys())
+        for d in getattr(self, 'detected_devices', []):
+            if d not in active_ids:
+                active_ids.append(d)
+            
+        subs = [e for e in active_ids if e != self.main_emu_id]
+        return subs[:3]
+
+    def _assign_dashboard_slots(self):
+        """
+        Gán acc vào Tab Chính / Tab Phụ.
+        - Ưu tiên lấy các acc đang chạy auto_workers
+        - Nếu không có, lấy danh sách acc vừa quét được (detected_devices)
+        """
+        try:
+            # ⭐ FIX: Ưu tiên thứ tự trong detected_devices (Record 1 đứng đầu)
+            active_ids = list(getattr(self, 'detected_devices', []))
+            for emu_id in self.auto_workers.keys():
+                if emu_id not in active_ids:
+                    active_ids.append(emu_id)
+
+            if not active_ids:
+                self.main_emu_id = None
+                self.sub_emu_ids = []
+                self._cleanup_swap_overlays()
+                if hasattr(self, 'lbl_game_placeholder'):
+                    self.lbl_game_placeholder.setVisible(True)
+                return
+
+            if self.main_emu_id not in active_ids:
+                self.main_emu_id = active_ids[0]
+
+            self.sub_emu_ids = [e for e in active_ids if e != self.main_emu_id][:3]
+
+            # ⭐ Cập nhật danh sách hiển thị (tối đa 4 tab)
+            self.visible_emu_ids = [self.main_emu_id] + self.sub_emu_ids
+
+            if hasattr(self, 'lbl_game_placeholder'):
+                self.lbl_game_placeholder.setVisible(False)
+
+            # ⭐ FIX: Đồng bộ nút Radio ngay lập tức để tự động tích chọn Tab Chính
+            self._sync_radio_buttons()
+
+            # Cập nhật SwapOverlay cho từng Sub
+            self._refresh_swap_overlays()
+
+            logging.info(
+                f"[Dashboard] Main='{self.main_emu_id}' | "
+                f"Sub={self.sub_emu_ids}")
+        except Exception as e:
+            logging.warning(f"[Dashboard] _assign_dashboard_slots: {e}")
+
+    def _refresh_swap_overlays(self):
+        """Tạo / xóa SwapOverlay cho các Tab Phụ."""
+        try:
+            # Xóa overlay không còn cần HOẶC acc không chạy auto nữa
+            active_subs = set(self.sub_emu_ids)
+            for emu_id in list(self.swap_overlays.keys()):
+                # ⭐ FIX 3: Chỉ giữ overlay cho acc đang chạy auto
+                if emu_id not in active_subs or emu_id not in self.auto_workers:
+                    ov = self.swap_overlays.pop(emu_id)
+                    try:
+                        ov.hide()
+                        ov.deleteLater()
+                    except Exception:
+                        pass
+
+            # Tạo overlay mới cho sub CHẠY AUTO mà chưa có
+            for emu_id in self.sub_emu_ids:
+                # ⭐ FIX 3: Chỉ tạo SwapOverlay cho acc đang chạy auto
+                if emu_id in self.auto_workers and emu_id not in self.swap_overlays:
+                    ov = SwapOverlay(emu_id)
+                    ov.swap_requested.connect(self._swap_to_main)
+                    self.swap_overlays[emu_id] = ov
+
+            # Update position cho overlay
+            self._position_swap_overlays()
+        except Exception as e:
+            logging.warning(f"[Dashboard] _refresh_swap_overlays: {e}")
+
+    def _position_swap_overlays(self):
+        """Set geometry cho tất cả SwapOverlay theo khung Sub tương ứng."""
+        try:
+            rects = self._calculate_dashboard_rects()
+            if rects is None:
+                return
+            sub_keys = ['sub1', 'sub2', 'sub3']
+            for idx, emu_id in enumerate(self.sub_emu_ids):
+                if idx >= len(sub_keys):
+                    break
+                ov = self.swap_overlays.get(emu_id)
+                if ov is None:
+                    continue
+                x, y, w, h = rects[sub_keys[idx]]
+                ov.setGeometry(x, y, w, h)
+                # Chỉ show khi tool đang visible và không minimize
+                if self.isVisible() and not self.isMinimized():
+                    if not ov.isVisible():
+                        ov.show()
+                    ov.raise_()
+                else:
+                    if ov.isVisible():
+                        ov.hide()
+        except Exception as e:
+            logging.warning(f"[Dashboard] _position_swap_overlays: {e}")
+
+    def _cleanup_swap_overlays(self):
+        """Xóa tất cả SwapOverlay."""
+        for emu_id in list(self.swap_overlays.keys()):
+            ov = self.swap_overlays.pop(emu_id, None)
+            if ov is not None:
+                try:
+                    ov.hide()
+                    ov.deleteLater()
+                except Exception:
+                    pass
+
+    def _swap_to_main(self, emu_id):
+        """
+        Đổi acc ở Tab Phụ lên Tab Chính.
+        Acc cũ ở Tab Chính → xuống Tab Phụ (vị trí của acc vừa swap).
+        """
+        try:
+            if emu_id == self.main_emu_id:
+                return
+            
+            self._is_swapping = True # ⭐ Bật cờ chống loop
+                
+            # ⭐ FIX: Phải GỘP cả acc đang chạy và acc đã quét thấy
+            # Nếu không gộp, acc chưa chạy (chưa Play) sẽ bị từ chối swap
+            active_ids = list(self.auto_workers.keys())
+            for d in getattr(self, 'detected_devices', []):
+                if d not in active_ids:
+                    active_ids.append(d)
+                
+            if emu_id not in active_ids:
+                return
+
+            old_main = self.main_emu_id
+            self.main_emu_id = emu_id
+            
+            # Acc cũ xuống sub — tự động tính lại sub list
+            self.sub_emu_ids = [e for e in active_ids if e != emu_id][:3]
+
+            # Overlay cần update (acc cũ xuống sub → tạo overlay, acc mới lên main → xóa overlay)
+            self._refresh_swap_overlays()
+
+            # Reposition overlay của các acc đang auto (Overlay "ĐANG AUTO" viền xanh)
+            for eid in list(self.overlays.keys()):
+                try:
+                    self._reposition_overlay(eid)
+                except Exception:
+                    pass
+
+            # ⭐ FIX: Cập nhật lại trạng thái Enable/Disable của toàn bộ các nút
+            # để Tab mới lên Main lập tức mở khóa Pause/Sell, Tab cũ bị khóa lại
+            self._refresh_table_buttons_for_auto()
+
+            # ⭐ FIX: Ép LDPlayer TOPMOST để không bị nền đen của Tool che khuất
+            self._set_ld_topmost(True, force=True)
+
+            logging.info(
+                f"[Dashboard] 🔄 Swap: {old_main} → Main | "
+                f"{emu_id} → lên Main")
+        except Exception as e:
+            logging.warning(f"[Dashboard] _swap_to_main: {e}")
+        finally:
+            QTimer.singleShot(500, lambda: setattr(self, '_is_swapping', False)) # ⭐ Tắt cờ
+
+    def _on_radio_group_clicked(self, button):
+        """Xử lý khi click Radio chọn Tab Chính (Chỉ kích hoạt khi user click chuột)"""
+        emu_id = button.property("emu_id")
+        if emu_id and emu_id != self.main_emu_id:
+            self._swap_to_main(emu_id)
+
+    def _sync_radio_buttons(self):
+        """Đồng bộ trạng thái Radio theo main_emu_id hiện tại"""
+        if not hasattr(self, 'table_radios'):
+            return
+        
+        # ⭐ FIX: Tạm ngắt kết nối signal của Group để không kích hoạt swap
+        try:
+            self.radio_group.buttonClicked.disconnect(self._on_radio_group_clicked)
+        except Exception:
+            pass
+            
+        for emu_id, radio in self.table_radios.items():
+            radio.blockSignals(True)
+            radio.setChecked(emu_id == self.main_emu_id)
+            radio.blockSignals(False)
+            
+        # Kết nối lại signal
+        try:
+            self.radio_group.buttonClicked.connect(self._on_radio_group_clicked)
+        except Exception:
+            pass
+
+    def _start_window_arranger(self):
+        """Khởi động WindowArrangerThread (1 lần duy nhất)."""
+        if self._window_arranger_thread is not None:
+            return
+        try:
+            self._window_arranger_thread = WindowArrangerThread(self)
+            self._window_arranger_thread.start()
+            logging.info("[Arranger] 👁️ Đã khởi động Window Arranger")
+        except Exception as e:
+            logging.warning(f"[Arranger] Không khởi động được: {e}")
+            self._window_arranger_thread = None
+
+    def _stop_window_arranger(self):
+        """Dừng WindowArrangerThread."""
+        if self._window_arranger_thread is not None:
+            try:
+                self._window_arranger_thread.stop()
+                if not self._window_arranger_thread.wait(1000):
+                    self._window_arranger_thread.terminate()
+                    self._window_arranger_thread.wait(500)
+            except Exception:
+                pass
+            self._window_arranger_thread = None
+            logging.info("[Arranger] ⏹ Đã dừng Window Arranger")
 
     def create_top_control_bar(self):
         frame = QFrame()
@@ -4862,7 +5776,7 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(box)
         layout.setContentsMargins(4, 4, 4, 4)   # ⭐ Giảm margin
         layout.setSpacing(4)
-        self.table = QTableWidget(0, 9)
+        self.table = QTableWidget(0, 10)
 
         # ⭐ v24.25: Max height khác nhau cho admin vs user
         if self.is_admin:
@@ -4873,23 +5787,26 @@ class MainWindow(QMainWindow):
             # ⭐ Mở rộng chiều cao dòng cho dễ đọc
             self.table.verticalHeader().setDefaultSectionSize(32)
             self.table.verticalHeader().setMinimumSectionSize(28)
-        # ⭐ 9 cột — đã bỏ cột Map
+        # ⭐ 10 cột — Thu gọn tên
         headers = [
-            "ID",                 # 0
-            "Tên Nhân Vật",       # 1
-            "Cấp độ",             # 2
-            "Vàng kiếm được",     # 3
-            "Chế độ",             # 4
-            "Chu kỳ",             # 5
-            "Trạng Thái",         # 6
-            "Action In Train",    # 7 ⭐ Cột mới
-            "Action",             # 8
+            "Tab Chính",    # 0 (Radio)
+            "ID",           # 1
+            "Tên",          # 2
+            "Vàng",         # 3
+            "Mode",         # 4
+            "Chu kì",       # 5
+            "Mời đội",      # 6
+            "Status",       # 7
+            "Action Train", # 8
+            "Action",       # 9
         ]
         self.table.setHorizontalHeaderLabels(headers)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(7, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(6, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(8, QHeaderView.ResizeToContents)
         self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         # ⭐ v23.20: Không cho user edit các ô text (Tên NV, Cấp độ, Map, Trạng thái)
@@ -4979,9 +5896,48 @@ class MainWindow(QMainWindow):
         self._on_train_map_changed(self.cb_train_map.currentText())
         self._update_goto_preview()
 
-        # ============ VÙNG 3: LOG BOX (CHỈ ADMIN) ============
+        # ═══════════════════════════════════════════════════════════
+        # ⭐ v25.9: USER LOG BOX — Hiển thị cho CẢ ADMIN và USER
+        # ═══════════════════════════════════════════════════════════
+        user_log_group = QGroupBox("📋 Tiến trình hoạt động")
+        user_log_layout = QVBoxLayout(user_log_group)
+        user_log_layout.setContentsMargins(6, 6, 6, 6)
+        
+        user_log_toolbar = QHBoxLayout()
+        user_log_toolbar.addWidget(QLabel(
+            "<span style='color:#94A3B8;'>"
+            "Các bước Tool đang thực hiện:"
+            "</span>"))
+        user_log_toolbar.addStretch()
+        clear_user_btn = QPushButton("🗑 Xóa")
+        clear_user_btn.setFixedWidth(80)
+        clear_user_btn.clicked.connect(
+            lambda: self.user_log_box.clear())
+        user_log_toolbar.addWidget(clear_user_btn)
+        user_log_layout.addLayout(user_log_toolbar)
+        
+        self.user_log_box = QPlainTextEdit()
+        self.user_log_box.setReadOnly(True)
+        self.user_log_box.setMaximumBlockCount(500)
+        self.user_log_box.setMinimumHeight(150)
+        self.user_log_box.setStyleSheet(
+            "background-color: #0F172A; color: #E0E0E0; "
+            "font-family: 'Segoe UI', Arial; font-size: 13px; "
+            "border: 1px solid #1E40AF; border-radius: 4px; "
+            "padding: 8px;")
+        user_log_layout.addWidget(self.user_log_box)
+        
         if self.is_admin:
-            log_box = QGroupBox("📜 Nhật ký hoạt động")
+            # Admin: user log nhỏ (180px) → dành chỗ cho admin log
+            user_log_group.setMaximumHeight(200)
+            outer.addWidget(user_log_group, stretch=0)
+        else:
+            # User: user log chiếm toàn bộ không gian còn lại
+            outer.addWidget(user_log_group, stretch=1)
+
+        # ============ VÙNG 3: LOG BOX CHI TIẾT (CHỈ ADMIN) ============
+        if self.is_admin:
+            log_box = QGroupBox("📜 Nhật ký chi tiết (Admin)")
             log_layout = QVBoxLayout(log_box)
             log_toolbar = QHBoxLayout()
             log_toolbar.addWidget(QLabel("Log realtime (đã tắt console):"))
@@ -5004,7 +5960,6 @@ class MainWindow(QMainWindow):
             outer.addWidget(log_box, stretch=1)
         else:
             # ⭐ v24.25: User KHÔNG add log box vào layout → tab gọn hoàn toàn
-            # Tạo widget rỗng (không add) → giữ reference cho code khác không crash
             self.log_box = QPlainTextEdit()
             self.log_box.setReadOnly(True)
             self.log_box.setVisible(False)
@@ -5373,10 +6328,73 @@ class MainWindow(QMainWindow):
             self.log_box.appendHtml(log_html)
         except Exception:
             pass
+    def append_user_log(self, timestamp, emu_id, message, is_step=False):
+        """
+        ⭐ v25.9: Log tiến trình thân thiện cho USER (không phải admin).
+        Format: [HH:MM:SS] [EMU_ID] 🔄 Bước X: Tên bước
+        """
+        try:
+            # Rút gọn emu_id
+            short_id = emu_id
+            if emu_id.startswith("emulator-"):
+                short_id = emu_id.replace("emulator-", "", 1)
+            elif ":" in emu_id:
+                short_id = emu_id.rsplit(":", 1)[-1]
+            
+            if is_step:
+                # Bước: highlight VÀNG
+                html = (
+                    f"<span style='color:#666;'>[{timestamp}]</span> "
+                    f"<b style='color:#38BDF8;'>[{short_id}]</b> "
+                    f"<b style='color:#FBBF24;'>{message}</b>"
+                )
+            else:
+                # Info: highlight XANH LÁ
+                html = (
+                    f"<span style='color:#666;'>[{timestamp}]</span> "
+                    f"<b style='color:#38BDF8;'>[{short_id}]</b> "
+                    f"<span style='color:#22C55E;'>{message}</span>"
+                )
+            
+            if not hasattr(self, 'user_log_box'):
+                return
+            
+            self.user_log_box.appendHtml(html)
+            # Auto scroll to bottom
+            sb = self.user_log_box.verticalScrollBar()
+            sb.setValue(sb.maximum())
+        except Exception:
+            pass
 
     # ==================================================================
     # REFRESH EMULATORS
     # ==================================================================
+    def _auto_scan_if_needed(self):
+        """
+        ⭐ Tự động quét LDPlayer mỗi 10s nếu:
+        - Tool đang visible, không minimize
+        - Chưa có acc nào được detect (detected_devices rỗng)
+        - Chưa có worker nào chạy
+        - Có ít nhất 1 cửa sổ LDPlayer đang mở
+        - Không đang có thread scan nào chạy
+        """
+        try:
+            if not self.isVisible() or self.isMinimized():
+                return
+            if getattr(self, '_refresh_thread', None) is not None:
+                if self._refresh_thread.isRunning():
+                    return
+            if self.detected_devices or self.auto_workers:
+                return
+            windows = self._find_all_ldplayer_windows()
+            if windows:
+                logging.info(
+                    f"[AutoScan] Phát hiện {len(windows)} LDPlayer "
+                    f"nhưng chưa detect → tự quét lại")
+                self.refresh_emulators()
+        except Exception as e:
+            logging.warning(f"[AutoScan] Lỗi: {e}")
+
     def refresh_emulators(self):
         """
         ⭐ v24.24: Wrapper — chạy get_devices() trong THREAD RIÊNG.
@@ -5421,6 +6439,14 @@ class MainWindow(QMainWindow):
         self.table_stop_buttons.clear()
         self.table_mode_combos.clear()
         self.table_eye_buttons.clear()
+        self.table_team_invite_checkboxes.clear()
+        
+        # ⭐ FIX: Xóa sạch Radio cũ để tránh lỗi lệch Radio Group
+        self.table_radios.clear()
+        for btn in self.radio_group.buttons():
+            self.radio_group.removeButton(btn)
+            
+        # (self.account_team_invite KHÔNG clear — giữ state per-acc của user)
 
         # Lọc bỏ 127.0.0.1:xxx nếu có emulator-xxx
         filtered_device_ids = []
@@ -5431,6 +6457,18 @@ class MainWindow(QMainWindow):
                     or device_id.startswith('localhost')):
                 continue
             filtered_device_ids.append(device_id)
+            
+        # ⭐ FIX: Sắp xếp lại danh sách theo ID (Record 1 - 5554 luôn đứng đầu)
+        def _extract_port(dev_id):
+            try:
+                if dev_id.startswith("emulator-"):
+                    return int(dev_id.replace("emulator-", ""))
+                elif ":" in dev_id:
+                    return int(dev_id.rsplit(":", 1)[-1])
+            except Exception:
+                pass
+            return 999999
+        filtered_device_ids.sort(key=_extract_port)
         # ⭐ XÓA 4 DÒNG LẶP — chỉ giữ 1 vòng lặp duy nhất
 
         if len(filtered_device_ids) == 0:
@@ -5443,6 +6481,22 @@ class MainWindow(QMainWindow):
             self.append_log(timestamp, "WARNING",
                 f"⚠️ Có {len(self.auto_workers)} acc đang auto — "
                 f"bảng refresh nhưng auto KHÔNG bị dừng")
+
+        # ⭐ FIX: Quét và lưu HWND ngay từ lúc này (khi title vẫn còn là LDPlayer)
+        try:
+            import win32gui
+            all_ld_windows = self._find_all_ldplayer_windows()
+            for idx, dev_id in enumerate(filtered_device_ids):
+                expected_idx = self._get_emu_index_from_id(dev_id)
+                for tl, br, w, h, hwnd in all_ld_windows:
+                    title = win32gui.GetWindowText(hwnd).strip().lower()
+                    if expected_idx == 0 and (title == "ldplayer" or title.startswith("ldplayer ") or title.startswith("ldplayer-")):
+                        self.ld_hwnd_cache[dev_id] = hwnd
+                    elif expected_idx > 0 and (f"ldplayer-{expected_idx}" in title or f"ldplayer {expected_idx}" in title):
+                        self.ld_hwnd_cache[dev_id] = hwnd
+            logging.info(f"[Refresh] Đã cache HWND cho các acc: {list(self.ld_hwnd_cache.keys())}")
+        except Exception as e:
+            logging.warning(f"[Refresh] Lỗi cache HWND: {e}")
 
         # ⭐ v23.28: Populate combo "Giả lập ID" ở vùng config
         try:
@@ -5504,13 +6558,30 @@ class MainWindow(QMainWindow):
                 display_id = device_id.rsplit(":", 1)[-1]
 
             self.table.insertRow(row_index)
-            # Cột 0: ID (hiển thị rút gọn, KHÔNG phải key chính)
-            self.table.setItem(row_index, 0, QTableWidgetItem(display_id))
-            # Cột 1: Tên NV (update từ CharInfoThread)
-            self.table.setItem(row_index, 1, QTableWidgetItem("—"))
-            # Cột 2: Cấp độ (update từ CharInfoThread)
+            
+            # ⭐ Cột 0: Radio chọn Tab Chính
+            radio_widget = QWidget()
+            radio_layout = QHBoxLayout(radio_widget)
+            radio_layout.setContentsMargins(0, 0, 0, 0)
+            radio_layout.setAlignment(Qt.AlignCenter)
+            
+            radio_btn = QRadioButton()
+            radio_btn.setProperty("emu_id", device_id)
+            
+            # ⭐ FIX: Đưa vào QButtonGroup để tự động Exclusive
+            self.radio_group.addButton(radio_btn)
+            # Kết nối sự kiện click vào group thay vì từng nút
+            self.radio_group.buttonClicked.connect(self._on_radio_group_clicked)
+            
+            radio_layout.addWidget(radio_btn)
+            self.table.setCellWidget(row_index, 0, radio_widget)
+            self.table_radios[device_id] = radio_btn
+
+            # Cột 1: ID
+            self.table.setItem(row_index, 1, QTableWidgetItem(display_id))
+            # Cột 2: Tên NV
             self.table.setItem(row_index, 2, QTableWidgetItem("—"))
-            # ⭐ Cột 3: Vàng kiếm được (cập nhật khi Phase 4 kết thúc)
+            # ⭐ Cột 3: Vàng kiếm được
             saved_earned = self.account_money_earned.get(device_id, 0)
             earned_item = QTableWidgetItem("—")
             if saved_earned > 0:
@@ -5559,7 +6630,27 @@ class MainWindow(QMainWindow):
             self.table.setCellWidget(row_index, 5, cycle_spin)
             self.table_cycle_spins[device_id] = cycle_spin
 
-            # ⭐ Cột 6: Trạng thái
+            # ⭐ MỚI Cột 6: Checkbox Mời Tổ Đội
+            team_invite_widget = QWidget()
+            team_invite_layout = QHBoxLayout(team_invite_widget)
+            team_invite_layout.setContentsMargins(0, 0, 0, 0)
+            team_invite_layout.setSpacing(0)
+            team_invite_layout.setAlignment(Qt.AlignCenter)
+
+            team_invite_checkbox = QCheckBox()
+            team_invite_checkbox.setToolTip(
+                "✅ Tick → Tự động mời tổ đội khi train (chỉ khi còn >75s)\n"
+                "❌ Bỏ tick → Không mời tổ đội")
+            saved_invite = self.account_team_invite.get(device_id, False)
+            team_invite_checkbox.setChecked(bool(saved_invite))
+            team_invite_checkbox.stateChanged.connect(
+                lambda state, dev=device_id: self._on_team_invite_changed(
+                    dev, state == Qt.Checked))
+            team_invite_layout.addWidget(team_invite_checkbox)
+            self.table.setCellWidget(row_index, 6, team_invite_widget)
+            self.table_team_invite_checkboxes[device_id] = team_invite_checkbox
+
+            # ⭐ Cột 7: Trạng thái
             if is_running:
                 # ⭐ v23.25: Đang chạy → hiển thị '⏱️ Cày {cycle}:00' (ban đầu)
                 # Countdown tick sẽ tự cập nhật lại giá trị đúng trong 1s tiếp theo
@@ -5576,7 +6667,7 @@ class MainWindow(QMainWindow):
             else:
                 status_item = QTableWidgetItem("Chưa Bật Auto")
                 status_item.setForeground(QColor("#94A3B8"))
-            self.table.setItem(row_index, 6, status_item)
+            self.table.setItem(row_index, 7, status_item)
 
             # ⭐ Cột 7: Nút Action In Train (Pause + Sell)
             train_action_widget = QWidget()
@@ -5623,7 +6714,7 @@ class MainWindow(QMainWindow):
                 sell_btn.setEnabled(False)
 
             train_action_layout.addStretch()
-            self.table.setCellWidget(row_index, 7, train_action_widget)
+            self.table.setCellWidget(row_index, 8, train_action_widget)
 
             # ⭐ Cột 8: Nút ▶ + ⏹ (Action cũ)
             action_widget = QWidget()
@@ -5661,26 +6752,12 @@ class MainWindow(QMainWindow):
                     self._stop_auto_worker(captured_dev))
             action_layout.addWidget(stop_btn)
 
-            # ⭐ v23.21: Nút 👁 ẩn/hiện LDPlayer (per-acc)
-            eye_btn = QPushButton("👁")
-            eye_btn.setFixedSize(30, 26)       # ⭐
-            eye_btn.setToolTip("Ẩn/Hiện cửa sổ LDPlayer")
-            eye_btn.setStyleSheet(
-                "background-color: #F59E0B; color: #FFFFFF; "
-                "font-weight: bold; border-radius: 4px; padding: 3px; "
-                "font-size: 14px; border: 1px solid #D97706;")
-            eye_btn.clicked.connect(
-                lambda _checked=False, captured_dev=device_id:
-                    self._toggle_ld_visibility(captured_dev))
-            action_layout.addWidget(eye_btn)
-            self.table_eye_buttons[device_id] = eye_btn
+            # ⭐ ĐÃ XÓA NÚT ẨN/HIỆN LDPLAYER (EYE BTN)
 
             action_layout.addStretch()
-            self.table.setCellWidget(row_index, 8, action_widget)
+            self.table.setCellWidget(row_index, 9, action_widget)
             self.table_play_buttons[device_id] = play_btn
             self.table_stop_buttons[device_id] = stop_btn
-            # ⭐ Restore style nút 👁 theo state hiện tại (nếu đang ẩn)
-            self._update_eye_button_style(device_id)
             row_index += 1
 
         self.append_log(timestamp, "INFO",
@@ -5697,6 +6774,36 @@ class MainWindow(QMainWindow):
 
         for dev_id in filtered_device_ids:
             self._ensure_char_info_thread(dev_id)
+
+        # ⭐ v26.0: Gán Dashboard slot + khởi động arranger
+        self.detected_devices = list(filtered_device_ids)  # Lưu lại để xếp khung
+        self._assign_dashboard_slots()
+        if filtered_device_ids:
+            self._start_window_arranger()
+            self._set_ld_topmost(True)
+            
+            # ⭐ FIX 1 & 2: Khởi động Hook ngay khi vừa quét xong (kể cả chưa Play)
+            self._start_foreground_hook()
+            
+            # ⭐ FIX: Force hiện LDPlayer ngay lập tức khi khởi động
+            self._is_ld_hidden_by_focus = False
+            
+            # ⭐ FIX BỔ SUNG: Restore các cửa sổ LDPlayer đang bị thu nhỏ (Iconic) trước khi kéo
+            import win32gui
+            import win32con
+            for emu_id in self.visible_emu_ids:
+                hwnd = (self.ld_hwnd_cache.get(emu_id) or self._get_ldplayer_hwnd(emu_id))
+                if hwnd and win32gui.IsIconic(hwnd):
+                    try:
+                        win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+                    except Exception:
+                        pass
+                        
+            self._show_ld_for_focus(force=True)
+            
+            # ⭐ MỚI: Ép lại 2 lần (sau 500ms và 1500ms) để chờ QSplitter render xong
+            QTimer.singleShot(500, lambda: self._show_ld_for_focus(force=True) if self.visible_emu_ids else None)
+            QTimer.singleShot(1500, lambda: self._show_ld_for_focus(force=True) if self.visible_emu_ids else None)
 
     def toggle_single_bot(self, emulator_id):
         if emulator_id in self.workers and self.workers[emulator_id].isRunning():
@@ -5767,9 +6874,23 @@ class MainWindow(QMainWindow):
         for emu_id in list(self.overlays.keys()):
             self._hide_overlay(emu_id)
 
+        # ⭐ v26.0: Cleanup Dashboard
+        try:
+            self._cleanup_swap_overlays()
+            self.main_emu_id = None
+            self.sub_emu_ids = []
+            self.detected_devices = []  # Reset danh sách đã quét
+            if hasattr(self, 'lbl_game_placeholder'):
+                self.lbl_game_placeholder.setVisible(True)
+        except Exception:
+            pass
+
         # Dọn các worker cũ (BotWorkerThread)
         for device_id in list(self.workers.keys()):
             self.stop_bot(device_id)
+
+        # Reset biến delay khi dừng tất cả
+        self._last_worker_start_time = 0
 
         if self.mouse_monitor_thread is not None:
             try:
@@ -5907,6 +7028,7 @@ class MainWindow(QMainWindow):
             'disable_tap_move': True,
             'disable_double_tap': True,
             'auto_tool': True,
+            'auto_invite_team': False,   # ⭐ MỚI: default = không mời đội
         }
 
     def test_adb_conn(self):
@@ -6442,6 +7564,159 @@ class MainWindow(QMainWindow):
             QApplication.quit()
 
     # ==================================================================
+    # ⭐ Chặn Double-click thanh tiêu đề (Title Bar) để không bị thu nhỏ
+    # ==================================================================
+    def nativeEvent(self, eventType, message):
+        if eventType in (b"windows_generic_MSG", b"windows_dispatcher_MSG"):
+            import ctypes
+            from ctypes import wintypes
+            
+            msg = ctypes.cast(int(message), ctypes.POINTER(wintypes.MSG)).contents
+            # Chỉ chặn double-click thanh tiêu đề
+            if msg.message == 0x00A3:
+                return True, 0
+                
+        return super().nativeEvent(eventType, message)
+
+    # ==================================================================
+    # ⭐ FIX: Bắt sự kiện Tool được Focus (click vào Tool) để hiện lại LDPlayer
+    # ==================================================================
+    def event(self, event):
+        if event.type() == QEvent.WindowActivate:
+            # Nếu LD đang bị ẩn do mất focus trước đó -> Hiện lại ngay
+            if getattr(self, '_is_ld_hidden_by_focus', False):
+                self._show_ld_for_focus()
+            else:
+                # ⭐ FIX: Khi click vào Tool, đảm bảo LDPlayer luôn nổi lên trên (không bị nền đen che khuất)
+                self._set_ld_topmost(True)
+        return super().event(event)
+
+    # ==================================================================
+    # ⭐ v26.0: CHANGE EVENT — Bắt Minimize / Restore để ẩn/hiện LDPlayer
+    # ==================================================================
+    def changeEvent(self, event):
+        try:
+            if event.type() == QEvent.WindowStateChange:
+                if getattr(self, '_is_handling_event', False):
+                    return super().changeEvent(event)
+                
+                self._is_handling_event = True
+                try:
+                    current_minimized = self.isMinimized()
+                    # ⭐ CHỈ xử lý khi trạng thái THỰC SỰ thay đổi
+                    if current_minimized != getattr(self, '_last_minimized_state', False):
+                        self._last_minimized_state = current_minimized
+                        # ⭐ FIX: 2 dòng if/elif PHẢI nằm TRONG block trên (indent 4 spaces)
+                        if current_minimized:
+                            self._on_window_minimized()
+                            self._is_ld_hidden_by_focus = True
+                        elif self.isVisible():
+                            self._on_window_restored()
+                            self._is_ld_hidden_by_focus = False
+                finally:
+                    self._is_handling_event = False
+        except Exception as e:
+            logging.warning(f"[ChangeEvent] Lỗi: {e}")
+        super().changeEvent(event)
+
+    def _on_window_minimized(self):
+        """
+        ⭐ Ẩn HOÀN TOÀN tất cả LDPlayer khỏi Taskbar bằng SW_HIDE.
+        Đây chính là cơ chế nút "Ẩn LD" cũ — icon LD sẽ biến mất khỏi Taskbar.
+        """
+        try:
+            import win32gui
+            import win32con
+        except ImportError:
+            return
+
+        logging.info(
+            "[Dashboard] 🗕 Tool Minimize → Ẩn HOÀN TOÀN LDPlayer (SW_HIDE)")
+        for ov in self.swap_overlays.values():
+            try: ov.hide()
+            except Exception: pass
+
+        # ⭐ Gỡ TOPMOST để không đè lên app khác
+        self._set_ld_topmost(False)
+
+        active_ids = (set(self.auto_workers.keys())
+                      | set(getattr(self, 'detected_devices', [])))
+        for emu_id in active_ids:
+            hwnd = (self.ld_hwnd_cache.get(emu_id)
+                    or self._get_ldplayer_hwnd(emu_id))
+            if hwnd:
+                try:
+                    # Nếu đang minimize → restore trước để lấy trạng thái chuẩn
+                    if win32gui.IsIconic(hwnd):
+                        win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+                    # SW_HIDE = ẩn hoàn toàn, icon biến mất khỏi Taskbar
+                    win32gui.ShowWindow(hwnd, win32con.SW_HIDE)
+                except Exception:
+                    pass
+
+    # (Đã xóa hàm _check_ld_minimized để tránh xung đột trạng thái cửa sổ)
+    def _on_window_restored(self):
+        """
+        ⭐ Hiện lại TẤT CẢ LDPlayer (SW_SHOWNOACTIVATE) + kéo về đúng khung Dashboard.
+        """
+        if self.isMinimized():
+            return
+        import time as _t
+        now = _t.time()
+        if now - getattr(self, '_last_restore_time', 0) < 1.0:
+            return
+        self._last_restore_time = now
+
+        try:
+            import win32gui
+            import win32con
+        except ImportError:
+            return
+
+        logging.info("[Dashboard] 🗖 Tool Restore → Hiện lại TOÀN BỘ LDPlayer")
+
+        self._set_ld_topmost(True)
+
+        # Tính vị trí khung Dashboard
+        rects = self._calculate_dashboard_rects()
+
+        active_ids = (set(self.auto_workers.keys())
+                      | set(getattr(self, 'detected_devices', [])))
+        for emu_id in active_ids:
+            hwnd = (self.ld_hwnd_cache.get(emu_id)
+                    or self._get_ldplayer_hwnd(emu_id))
+            if not hwnd:
+                continue
+            try:
+                # SW_SHOWNOACTIVATE: hiện ra nhưng KHÔNG cướp focus của Tool
+                win32gui.ShowWindow(hwnd, win32con.SW_SHOWNOACTIVATE)
+
+                # Kéo về đúng khung dashboard (nếu biết slot)
+                if rects is not None:
+                    if emu_id == self.main_emu_id:
+                        x, y, w, h = rects['main']
+                    else:
+                        sub_keys = ['sub1', 'sub2', 'sub3']
+                        try:
+                            idx = self.sub_emu_ids.index(emu_id)
+                            x, y, w, h = rects[sub_keys[idx]]
+                        except (ValueError, IndexError):
+                            continue
+                    win32gui.SetWindowPos(
+                        hwnd, win32con.HWND_TOPMOST, x, y, w, h,
+                        win32con.SWP_SHOWWINDOW | win32con.SWP_NOACTIVATE
+                        | win32con.SWP_FRAMECHANGED)
+            except Exception:
+                pass
+
+        # Xóa cache arranger để nó ép lại border ngay
+        if self._window_arranger_thread:
+            self._window_arranger_thread._original_styles.clear()
+            self._window_arranger_thread._original_exstyles.clear()
+
+        QTimer.singleShot(100, self._position_swap_overlays)
+
+    # ==================================================================
     # ⭐ v23.32: Cleanup khi tắt tool
     # ==================================================================
     def closeEvent(self, event):
@@ -6495,6 +7770,13 @@ class MainWindow(QMainWindow):
         try:
             for emu_id in list(self.auto_workers.keys()):
                 self._stop_auto_worker(emu_id)
+        except Exception:
+            pass
+
+        # ⭐ v26.0: Stop arranger + cleanup swap overlays
+        try:
+            self._stop_window_arranger()
+            self._cleanup_swap_overlays()
         except Exception:
             pass
 
