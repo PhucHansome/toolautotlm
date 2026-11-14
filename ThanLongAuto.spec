@@ -9,10 +9,17 @@ ICON_FILE  = "icon.ico"
 # ═══════════════════════════════════════════════════════════════
 # DATAS
 # ═══════════════════════════════════════════════════════════════
-datas = [
+datas = []
+for _src, _dst in (
     ("assets", "assets"),
     ("tesseract_bin", "tesseract_bin"),
-]
+    ("icon.ico", "."),
+):
+    if os.path.exists(_src):
+        datas.append((_src, _dst))
+    else:
+        print(f"[Spec] ⚠️ THIẾU: {_src} — bỏ qua (build vẫn OK, "
+              f"nhưng runtime có thể lỗi nếu module cần file này)")
 # ⭐ CA bundle cho HTTPS license check
 try:
     datas += collect_data_files('certifi')
@@ -32,6 +39,7 @@ hiddenimports = [
     "win32gui", "win32api", "win32con", "win32event",
     "win32process",       # ⭐ FIX — dùng trong MouseBlockHook
     "win32clipboard",     # ⭐ FIX — backend của pyperclip
+    "win32timezone",      # ⭐ FIX — pywin32 import hay bị thiếu khi đóng gói
     "pywintypes",
     # ⭐ FIX CRITICAL: pyperclip — dùng trong P2 chu kỳ 1
     "pyperclip",
@@ -78,7 +86,8 @@ binaries_collected = []
 hiddenimports_collected = list(hiddenimports)
 
 # ⭐ Mở rộng danh sách để collect_all (thêm numpy, pytesseract, requests)
-for pkg in ("cv2", "PyQt5", "numpy", "pytesseract", "requests", "win32"):
+for pkg in ("cv2", "PyQt5", "numpy", "pytesseract", "requests",
+            "win32", "win32com", "win32comext"):
     try:
         tmp_datas, tmp_binaries, tmp_hidden = collect_all(pkg)
         datas_collected += tmp_datas

@@ -258,6 +258,10 @@ class _HijackSkip(Exception):
 # AUTO RUNNER THREAD
 # ====================================================================
 class AutoRunnerThread(QThread):
+    # ⭐ v27.x: Watchdog timeout cho P4 — 10 phút (600s)
+    # Nếu quá 10 phút chưa có _emit_money_early → coi như KẸT BÁN
+    P4_WATCHDOG_TIMEOUT = 600.0
+    
     phase_changed = pyqtSignal(str)
     finished_signal = pyqtSignal(str, str)
     countdown_signal = pyqtSignal(str, int)
@@ -270,6 +274,9 @@ class AutoRunnerThread(QThread):
     money_earned_signal = pyqtSignal(str, int)
     # (emu_id, delta_vang)
     train_state_signal = pyqtSignal(str, bool) # ⭐ MỚI
+    # ⭐ v27.x: P4 Turn Lock signals
+    p4_turn_acquired = pyqtSignal(str)
+    p4_turn_released = pyqtSignal(str)
 
     def __init__(self, adb_ctrl, emulator_id, config, emitter):
         super().__init__()
@@ -290,9 +297,14 @@ class AutoRunnerThread(QThread):
         self._saved_elapsed = 0      # ⭐ Lưu giây đã đếm khi pause
         self.force_restart = False   # ⭐ FIX BUG: Khởi tạo cờ force_restart tránh lỗi AttributeError
         self.was_hijacked = False    # ⭐ FIX: Ghi nhớ đã từng bị P6 gọi để chạy P4
+        self._skip_next_p2 = False   # ⭐ FIX: Skip P2 ở loop kế tiếp sau Resume
         # ⭐ v25.9: Đếm bước + chu kỳ cho user log
         self._step_count = 0
         self._cycle_num = 0
+        # ⭐ v27.x: P4 Watchdog — phát hiện kẹt bán đồ > 10 phút
+        self._p4_watchdog_timer = None
+        self._p4_success_event = None
+        self._p4_started_at = 0.0
         
 
     def _log(self, msg, level="INFO"):
@@ -347,8 +359,24 @@ class AutoRunnerThread(QThread):
             # ⭐ v23.35: Thoát ngay khi bị Phase 6 hijack
             if is_hijacked(self.emu_id):
                 return False
+                
+            # ⭐ FIX: Block (đóng băng) khi đang Tạm Dừng
+            if self.is_paused:
+                pause_start = time.time()
+                self._log("⏸️ [Sleep] Đang tạm dừng, chờ Resume...", "INFO")
+                while self.is_paused:
+                    if self._should_stop():
+                        return False
+                    time.sleep(0.5)
+                # Bù lại thời gian đã tạm dừng
+                end_time += (time.time() - pause_start)
+                
             time.sleep(0.1)
         return True
+
+    def _pump_pause(self):
+        """⭐ Hàm hỗ trợ truyền vào TeamManager để check Pause"""
+        return self.is_paused
 
     def _sleep_or_hijack(self, seconds):
         """Sleep có xử lý hijack. Trả về True nếu OK, False nếu STOPPED, 'SKIP' nếu HIJACKED, 'DISCONNECTED' nếu mất mạng."""
@@ -366,26 +394,128 @@ class AutoRunnerThread(QThread):
     # ⭐ v23.35: Helper xử lý hijack
     def _handle_hijack(self, timeout=180.0):
         """
-        Chờ Phase 6 clear hijack rồi chạy Phase 4.
-        - Trả True  → đã chạy xong P4 (main nên continue/nhảy vòng lặp)
-        - Trả False → user stop
+        Xử lý hijack:
+        - P6 (Trọng Thương) → acquire P4 lock → chạy P6 14 bước → chạy P4 → release
+        - Nguồn khác (resume) → xử lý như cũ
         """
-        self._log("⚡ BỊ HIJACK — chờ Phase 6 hồi sinh xong...", "WARNING")
-        start = time.time()
-        while is_hijacked(self.emu_id) and not self._should_stop():
-            if time.time() - start > timeout:
-                self._log("⚠️ Timeout chờ P6 — force clear hijack", "WARNING")
-                clear_hijack(self.emu_id)
-                break
-            time.sleep(0.3)
-        # ⭐ FIX: Nếu P6 đã xong trước đó (do chờ 60s), was_hijacked vẫn True
-        self.was_hijacked = False
-        if self._should_stop():
+        # ⭐ FIX: XỬ LÝ RESUME ĐẶT LÊN ĐẦU TIÊN
+        if self.resume_pending:
+            self.resume_pending = False
+            self.was_hijacked = False
+            clear_hijack(self.emu_id)
+            # ⭐ FIX: Reset _saved_elapsed vì Resume = cycle mới (train_spot mới → cày đủ N phút)
+            self._saved_elapsed = 0
+            
+            # ⭐ v28.x: STAGGER — giãn cách khi nhiều acc cùng resume
+            # Tránh 12 acc cùng chạy P1→P2 → nghẽn ADB + tranh Clipboard lock
+            n_acc = self.config.get('_running_acc_count', 1)
+            if n_acc > 3:
+                import random as _rand
+                # Random 0 → n_acc*2 giây (VD 12 acc → 0-24s)
+                stagger = _rand.uniform(0, min(n_acc * 2, 24))
+                self._log(
+                    f"⏱️ STAGGER {stagger:.1f}s trước khi Resume "
+                    f"(tránh tranh ADB/Clipboard với {n_acc} acc)",
+                    "INFO")
+                # Chờ stagger có check stop
+                if not self._sleep(stagger):
+                    return False
+            
+            self._log(
+                "▶️ RESUME — Chạy P1 → P2 (đọc vị trí mới), countdown reset từ 0",
+                "ACTION")
+            self._run_phase_1()
+            self._run_phase_2()   # ← P2 chu kỳ 1 chạy 1 lần duy nhất ở đây
+            # ⭐ FIX: Flag để main loop SKIP P2 ở loop kế tiếp (tránh P2 chạy 2 lần)
+            self._skip_next_p2 = True
+            return "SKIP"
+
+        from team_manager import (
+            is_p6_detected, clear_p6_detected,
+            acquire_p4_turn, release_p4_turn, TeamManager)
+        _is_from_p6 = is_p6_detected(self.emu_id)
+
+        # ══════════════════════════════════════════════════════════
+        # NHÁNH A: Hijack KHÔNG phải P6 (resume / pause / nguồn khác)
+        # ══════════════════════════════════════════════════════════
+        if not _is_from_p6:
+            self._log("⚡ BỊ HIJACK (không phải P6) — chờ clear...", "WARNING")
+            start = time.time()
+            while is_hijacked(self.emu_id) and not self._should_stop():
+                if time.time() - start > timeout:
+                    self._log("⚠️ Timeout chờ hijack — force clear", "WARNING")
+                    clear_hijack(self.emu_id)
+                    break
+                time.sleep(0.3)
+            self.was_hijacked = False
+            if self._should_stop():
+                return False
+            if self.is_paused:
+                self._log("⏸️ Bị ngắt do TẠM DỪNG — Chờ Resume...", "WARNING")
+                return "SKIP"
+            return "SKIP"
+
+        # ══════════════════════════════════════════════════════════
+        # NHÁNH B: Hijack từ P6 → acquire lock → P6 → P4 tuần tự
+        # ══════════════════════════════════════════════════════════
+        self._log("⚡ BỊ HIJACK (P6 Trọng Thương) — xin lượt xử lý...", "WARNING")
+
+        if not acquire_p4_turn(self.emu_id, self._should_stop):
+            clear_p6_detected(self.emu_id)
+            clear_hijack(self.emu_id)
             return False
-        self._log("✅ Phase 6 xong — chạy Phase 4 đến bãi train")
-        if not self._sleep(2.0):
-            return False
-        return self._run_phase_4()
+        self.p4_turn_acquired.emit(self.emu_id)
+        self._user_info("🎫 Đã đến lượt hồi sinh + bán đồ")
+
+        try:
+            clear_p6_detected(self.emu_id)
+            clear_hijack(self.emu_id)
+            self.was_hijacked = False
+
+            # ⭐ FIX: Tắt Scanner để không detect lại P6 trong lúc P6/P4 đang chạy
+            # - Scanner có 2s window trước khi P6 click bước 1 đóng popup
+            # - Nếu detect lại → set_hijack → sau P6 _sleep(2.0) return False → acc STOP
+            self._stop_scanner()
+            self._log("⏹ Tắt Scanner — tránh detect lại P6 trong lúc xử lý", "INFO")
+
+            if self._should_stop():
+                return False
+            if self.is_paused:
+                return "SKIP"
+
+            # ⭐ Chạy P6 14 bước (main thread, tuần tự, không tranh ADB)
+            self._log("🚀 Chạy P6 hồi sinh (đang giữ lock)...")
+            tm = TeamManager(adb_ctrl=self.adb)
+            frame = self._capture()
+            if frame is None:
+                self._log("⚠️ Không chụp được màn hình — bỏ qua P6", "WARNING")
+                return True
+
+            try:
+                tm.handle_phase_6_once(
+                    client_mode='LDPLAYER',
+                    emu_id=self.emu_id,
+                    frame_bgr=frame,
+                    is_paused_callback=lambda: self.is_paused,
+                    stop_after_revive=True,
+                    skip_hijack_mgmt=True)
+            except Exception as e:
+                self._log(f"❌ Lỗi P6: {e}", "ERROR")
+
+            if self._should_stop():
+                return False
+            if self.is_paused:
+                return "SKIP"
+
+            # ⭐ Chạy P4 sell + heal + return (LUÔN heal)
+            self._log("✅ P6 xong — chạy P4 sell + heal")
+            if not self._sleep(2.0):
+                return False
+            return self._run_phase_4(healing_snapshot=True)
+        finally:
+            release_p4_turn(self.emu_id)
+            self.p4_turn_released.emit(self.emu_id)
+            self._user_info("🏁 Đã bán xong — nhường lượt cho acc khác")
 
     def _capture(self):
         """Chỉ capture đúng emulator của thread này — KHÔNG fallback."""
@@ -406,8 +536,16 @@ class AutoRunnerThread(QThread):
                 return
             
             # ⭐ v24.5: Giãn interval khi nhiều acc
+            # ⭐ v26.x: >= 8 acc → interval = 8s (chống nghẽn khi chạy 12 acc)
             n_acc = self.config.get('_running_acc_count', 1)
-            interval = 4.0 if n_acc <= 5 else (5.0 if n_acc <= 7 else 6.0)
+            if n_acc <= 5:
+                interval = 4.0
+            elif n_acc <= 7:
+                interval = 5.0
+            elif n_acc < 8:
+                interval = 6.0
+            else:
+                interval = 8.0   # 8-12 acc
             self._phase56_thread = Phase56ScannerThread(
                 self.adb, self.emu_id, self.emitter, loop_interval=interval,
                 scan_p5=p5, scan_p6=p6)
@@ -506,53 +644,33 @@ class AutoRunnerThread(QThread):
             if not self._sleep(STEP): return False
 
             # [4] Máy bay
-            tm.click_chat_click_airplane(client_mode='LDPLAYER',
-                                          emu_id=self.emu_id)
-            if not self._sleep(STEP): return False
+            tm.click_chat_click_airplane(client_mode='LDPLAYER', emu_id=self.emu_id)
+            self._sleep(1.0)  # Chờ game phản hồi nút Máy bay
 
-            # [5] Click input box
+            # [5] Click input box → chờ text auto-fill vào ô chat
             tm.click_chat_input_box(client_mode='LDPLAYER', emu_id=self.emu_id)
-            if not self._sleep(CHAT_INPUT_WAIT): return False
+            self._sleep(2.0)  # Chờ 2s để text fill xong + ổn định
 
-            # [6] Ctrl+A → Ctrl+C → đọc Clipboard → lưu train_spot_text
-            # ⭐ Option B: KHÔNG paste ngầm — tin vào game auto-fill
-            self._log("📋 [P2-C1] Đọc Clipboard verify train_spot...", "INFO")
-            try:
-                read_value = tm.select_all_and_copy(self.emu_id)
-                if read_value:
-                    read_value = (
-                        read_value.strip()
-                        .replace('\n', '')
-                        .replace('\r', '')
-                    )
-                    if read_value.startswith('@GOTO_') or read_value.startswith('@'):
-                        # ⭐ BẢO VỆ: Nếu là lệnh về Đại Lý thì KHÔNG LƯU, dùng fallback
-                        if "218_199" in read_value:
-                            set_train_spot(self.emu_id, train_spot_cmd)
-                            self._log(
-                                f"⚠️ [P2-C1] Clipboard là lệnh Đại Lý ('{read_value}') "
-                                f"→ Dùng fallback '{train_spot_cmd}'", "WARNING")
-                        else:
-                            set_train_spot(self.emu_id, read_value)
-                            self._log(
-                                f"✅ [P2-C1] Đã lưu train_spot='{read_value}' "
-                                f"(verify OK)", "ACTION")
-                    else:
-                        set_train_spot(self.emu_id, train_spot_cmd)
-                        self._log(
-                            f"⚠️ [P2-C1] Clipboard không phải @GOTO "
-                            f"('{read_value}') → fallback '{train_spot_cmd}'",
-                            "WARNING")
+            # [6] Copy text (CHỈ 1 LẦN — fail thì chu kỳ sau bấm Máy bay lại)
+            self._log("📋 [P2-C1] Đọc Clipboard train_spot...", "INFO")
+            read_value = tm.select_all_and_copy(self.emu_id)
+
+            import re as _re_p2
+            if read_value:
+                read_value = read_value.strip()
+                # ⭐ CHỈ CHẤP NHẬN đúng cú pháp: @GOTO_<id>_<x>_<y>
+                # VD hợp lệ: @GOTO_42_40_17, @goto_68_62_183
+                if _re_p2.match(r'^@[Gg][Oo][Tt][Oo]_\d+_\d+_\d+$', read_value):
+                    set_train_spot(self.emu_id, read_value)
+                    self._log(f"✅ [P2-C1] Đã lưu train_spot='{read_value}'", "ACTION")
                 else:
-                    set_train_spot(self.emu_id, train_spot_cmd)
                     self._log(
-                        f"⚠️ [P2-C1] Không đọc được Clipboard "
-                        f"→ fallback '{train_spot_cmd}'", "WARNING")
-            except Exception as e:
-                set_train_spot(self.emu_id, train_spot_cmd)
-                self._log(
-                    f"⚠️ [P2-C1] Lỗi verify: {e} "
-                    f"→ fallback '{train_spot_cmd}'", "WARNING")
+                        f"⚠️ [P2-C1] Sai cú pháp @GOTO_<id>_<x>_<y> ('{read_value[:80]}') "
+                        f"— Không lưu, chu kỳ sau bấm Máy bay lại", "WARNING")
+            else:
+                # ⭐ Không lưu được train_spot → Chu kỳ sau has_train_spot=False
+                # → Tool tự động chạy lại 12 bước (bấm Máy bay) để copy lại.
+                self._log("⚠️ [P2-C1] Copy thất bại — bỏ qua lưu, chu kỳ sau sẽ bấm Máy bay lại", "WARNING")
 
             # [7] Gửi train_spot đã paste
             tm.click_chat_click_send(client_mode='LDPLAYER', emu_id=self.emu_id)
@@ -655,7 +773,7 @@ class AutoRunnerThread(QThread):
         try:
             result = tm.execute_phase_3(
                 client_mode='LDPLAYER', emu_id=self.emu_id, frame_bgr=frame,
-                countdown_seconds=2.0, event_pump=None,
+                countdown_seconds=2.0, event_pump=self._pump_pause,
                 run_phase_4_after=False, phase_4_use_ocr=True,
                 phase_4_gate_interval=5.0, phase_4_gate_max_wait=300)
         except Exception as e:
@@ -666,6 +784,12 @@ class AutoRunnerThread(QThread):
         if status == 'STOPPED':
             self._log("⏹ PHASE 3 bị dừng giữa chừng")
             return False
+            
+        # ⭐ FIX: Nhận tín hiệu HIJACKED từ team_manager để nhảy sang xử lý P6
+        if status == 'HIJACKED':
+            self._log("⚡ PHASE 3 bị HIJACK (Trọng Thương) — thoát ngay để chạy P6", "WARNING")
+            return False
+            
         if status == 'FAILED':
             self._log(f"❌ PHASE 3 thất bại: {result.get('reason')}", "ERROR")
             return True
@@ -687,8 +811,9 @@ class AutoRunnerThread(QThread):
         self._log(f"✔ PHASE 3 hoàn tất (status={status})")
         return True
 
-    def _run_phase_4(self):
+    def _run_phase_4(self, healing_snapshot=False):
         from team_manager import TeamManager
+        import threading as _thr_wd
         self.phase_changed.emit("PHASE_4")
         self._emit_cycle(0, 0)
         self._log("🚀 PHASE 4 — 5 clicks + Bán (loop vô hạn) + 11 bước + post-arrival")
@@ -699,9 +824,87 @@ class AutoRunnerThread(QThread):
         # ⭐ v24.1: P5 đã gộp vào Phase56Scanner → không cần callback riêng
         # Phase56 được bật sẵn từ _start_scanner() ở vòng lặp chính
 
+        # ═══════════════════════════════════════════════════════════
+        # ⭐ v27.x: P4 WATCHDOG — phát hiện kẹt bán đồ > 10 phút
+        # Cơ chế: threading.Event + threading.Timer(600s)
+        # - _emit_money_early fire → set event + cancel timer
+        # - Timer fire mà chưa set event → KẸT → stop acc
+        # ═══════════════════════════════════════════════════════════
+        self._p4_success_event = _thr_wd.Event()
+        self._p4_started_at = time.time()
+
+        if self._p4_watchdog_timer is not None:
+            try:
+                self._p4_watchdog_timer.cancel()
+            except Exception:
+                pass
+            self._p4_watchdog_timer = None
+
+        def _p4_watchdog_fire():
+            """Callback chạy trên thread riêng khi timeout 10 phút."""
+            try:
+                # 1. Đã bán xong (money callback fire) → KHÔNG kẹt
+                if (self._p4_success_event is not None
+                        and self._p4_success_event.is_set()):
+                    return
+
+                # 2. Thread đã bị stop (user/global) → không xử lý
+                if not self.is_running:
+                    return
+
+                # 3. Đang Pause → skip, tạo lại timer 5 phút sau
+                if self.is_paused:
+                    self._log(
+                        "⚠️ P4 watchdog fire nhưng đang Pause — "
+                        "check lại sau 5 phút", "WARNING")
+                    try:
+                        self._p4_watchdog_timer = _thr_wd.Timer(
+                            300.0, _p4_watchdog_fire)
+                        self._p4_watchdog_timer.daemon = True
+                        self._p4_watchdog_timer.start()
+                    except Exception:
+                        pass
+                    return
+
+                # 4. THỰC SỰ KẸT → stop acc + finish với reason đặc biệt
+                elapsed = time.time() - self._p4_started_at
+                self._log(
+                    f"🚨 P4 KẸT {elapsed:.0f}s "
+                    f"(>{self.P4_WATCHDOG_TIMEOUT:.0f}s) — "
+                    f"chưa có cập nhật vàng → TỰ ĐỘNG DỪNG ACC",
+                    "ERROR")
+                self.stop()
+                self._finish("p4_stuck")
+            except Exception as e:
+                try:
+                    self._log(f"Lỗi watchdog P4: {e}", "ERROR")
+                except Exception:
+                    pass
+
+        try:
+            self._p4_watchdog_timer = _thr_wd.Timer(
+                self.P4_WATCHDOG_TIMEOUT, _p4_watchdog_fire)
+            self._p4_watchdog_timer.daemon = True
+            self._p4_watchdog_timer.start()
+            self._log(
+                f"🐕 P4 watchdog bật — timeout "
+                f"{self.P4_WATCHDOG_TIMEOUT/60:.0f} phút", "INFO")
+        except Exception as e:
+            self._log(f"⚠️ Không bật được P4 watchdog: {e}", "WARNING")
+            self._p4_watchdog_timer = None
+
         # ⭐ Callback emit delta vàng SỚM (ngay sau khi bán, không chờ hết P4)
         def _emit_money_early(delta_vang):
             try:
+                # ⭐ v27.x: SET EVENT + cancel watchdog → báo "đã bán xong"
+                if self._p4_success_event is not None:
+                    self._p4_success_event.set()
+                if self._p4_watchdog_timer is not None:
+                    try:
+                        self._p4_watchdog_timer.cancel()
+                    except Exception:
+                        pass
+
                 self.money_earned_signal.emit(self.emu_id, int(delta_vang))
                 self._log(
                     f"💰 [Money] Cập nhật cột vàng sớm: {delta_vang:+d} vàng",
@@ -711,6 +914,24 @@ class AutoRunnerThread(QThread):
                     f"💰 Bán đồ hoàn tất: +{delta_vang:,} vàng")
             except Exception as e:
                 self._log(f"⚠️ Lỗi emit money sớm: {e}", "WARNING")
+
+        # ⭐ v27.x: Release P4 lock NGAY SAU B10 — acc kế tiếp vào P3 song song
+        # CHỈ release lock, KHÔNG emit signal (signal sẽ emit ở finally ngoài
+        # run()/_run_goto_mode() như cũ — tránh log "🏁 Đã bán xong" 2 lần)
+        _p4_release_done = [False]  # List để closure có thể mutate
+
+        def _do_release_p4():
+            if _p4_release_done[0]:
+                return  # Đã release rồi — skip
+            _p4_release_done[0] = True
+            try:
+                from team_manager import release_p4_turn as _rel_early
+                _rel_early(self.emu_id)
+                self._log(
+                    f"🔓 P4 lock released sớm sau B10 — "
+                    f"acc kế tiếp vào P3 bán song song", "INFO")
+            except Exception as e:
+                self._log(f"⚠️ Lỗi release P4 sớm: {e}", "WARNING")
 
         # ⭐ Bật P5 khi di chuyển, tắt P6
         def _start_p56_for_arrival():
@@ -735,17 +956,27 @@ class AutoRunnerThread(QThread):
             result = tm.wait_and_click_phase_4(
                 client_mode='LDPLAYER',
                 emu_id=self.emu_id,
-                event_pump=None,
+                event_pump=self._pump_pause,
                 on_chat_target_found=_start_p56_for_arrival,
                 on_arrival_done=_stop_p56_after_arrival,
                 on_map_changed=None,
                 on_money_read=_emit_money_early,
                 last_known_gold=self.last_known_gold,   # ⭐ v24.27
                 arrival_poll_interval=poll,   # ⭐ v24.5
+                on_p4_release=_do_release_p4,   # ⭐ v27.x: release lock sớm sau B10
+                auto_healing=healing_snapshot,   # ⭐ FIX: Truyền cờ Trị liệu từ config xuống P4
             )
         except Exception as e:
             self._log(f"❌ PHASE 4 lỗi: {e}", "ERROR")
         finally:
+            # ⭐ v27.x: Cancel watchdog (dù crash/stop/xong)
+            if self._p4_watchdog_timer is not None:
+                try:
+                    self._p4_watchdog_timer.cancel()
+                except Exception:
+                    pass
+                self._p4_watchdog_timer = None
+
             # ⭐ Defensive: chắc chắn P56 tắt dù P4 crash
             if self._phase56_thread is not None:
                 self._stop_scanner()
@@ -1175,6 +1406,9 @@ class AutoRunnerThread(QThread):
             self._emit_cycle(elapsed, total_seconds)
             time.sleep(1.0)
             
+        # ⭐ FIX: Clear _saved_elapsed để chu kỳ sau bắt đầu từ 0
+        # (tránh stale value từ pause trước nếu resume không-resync)
+        self._saved_elapsed = 0
         self.countdown_signal.emit(self.emu_id, 0)
         self._emit_cycle(total_seconds, total_seconds)
         self.train_state_signal.emit(self.emu_id, False)
@@ -1242,41 +1476,76 @@ class AutoRunnerThread(QThread):
                 self._log("👁️ Bật P6 — chuẩn bị train")
                 self._start_scanner(p5=False, p6=True)
 
-                # ⭐ Chạy P1 nếu là lần đầu hoặc được yêu cầu RESET từ nút SELL
-                if is_first_cycle or self.force_restart:
-                    if self.force_restart:
-                        self.force_restart = False
-                        self._log("🔄 Nút SELL kích hoạt — Chạy lại từ P1 để đồng bộ trạng thái!", "ACTION")
-                    else:
-                        self._log("🚀 Chạy P1 lần đầu...")
-                        
+                if is_first_cycle:
+                    # ⭐ v27.x: CHU KỲ 1 — P1 -> P2 -> Bật Auto
+                    self._log("🚀 Chạy P1 lần đầu...")
                     r = _run_phase_safe(self._run_phase_1, "P1")
                     if r is False: self._finish("stopped"); return
-                    is_first_cycle = False
+                    
+                    # P2
+                    r = _run_phase_safe(self._run_phase_2, "P2")
+                    if r is False: self._finish("stopped"); return
+                    
+                    # Bật auto đánh SAU P2
+                    self._log("🎯 Bật auto đánh: (1078, 119) + (901, 115)")
+                    try:
+                        self.adb.tap_720p(self.emu_id, 1078, 119)
+                        res = self._sleep_or_hijack(0.5)
+                        if res is False: self._finish("stopped"); return
+                        if res == "SKIP":
+                            if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
+                            continue
+                        self.adb.tap_720p(self.emu_id, 901, 115)
+                    except Exception as e:
+                        self._log(f"⚠️ Lỗi tap bật auto: {e}", "WARNING")
 
-                # [2] Bật auto đánh TRƯỚC P2
-                self._log("🎯 Bật auto đánh: (1078, 119) + (901, 115)")
-                try:
-                    self.adb.tap_720p(self.emu_id, 1078, 119)
-                    res = self._sleep_or_hijack(0.5)
+                    # Chờ 1s
+                    res = self._sleep_or_hijack(1.0)
                     if res is False: self._finish("stopped"); return
                     if res == "SKIP":
                         if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
                         continue
-                    self.adb.tap_720p(self.emu_id, 901, 115)
-                except Exception as e:
-                    self._log(f"⚠️ Lỗi tap bật auto: {e}", "WARNING")
+                    
+                    is_first_cycle = False
+                else:
+                    # ⭐ v27.x: CHU KỲ 2+ — Bật Auto -> P1 (nếu reset) -> P2
+                    self._log("🎯 Bật auto đánh: (1078, 119) + (901, 115)")
+                    try:
+                        self.adb.tap_720p(self.emu_id, 1078, 119)
+                        res = self._sleep_or_hijack(0.5)
+                        if res is False: self._finish("stopped"); return
+                        if res == "SKIP":
+                            if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
+                            continue
+                        self.adb.tap_720p(self.emu_id, 901, 115)
+                    except Exception as e:
+                        self._log(f"⚠️ Lỗi tap bật auto: {e}", "WARNING")
 
-                # [3] Chờ 1s
-                res = self._sleep_or_hijack(1.0)
-                if res is False: self._finish("stopped"); return
-                if res == "SKIP":
-                    if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
-                    continue
+                    # Chờ 1s
+                    res = self._sleep_or_hijack(1.0)
+                    if res is False: self._finish("stopped"); return
+                    if res == "SKIP":
+                        if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
+                        continue
 
-                # [4] P2 — Gửi @GOTO_2_218_199
-                r = _run_phase_safe(self._run_phase_2, "P2")
-                if r is False: self._finish("stopped"); return
+                    # Chạy P1 nếu được yêu cầu RESET từ nút SELL
+                    if self.force_restart:
+                        self.force_restart = False
+                        self._log("🔄 Nút SELL kích hoạt — Chạy lại từ P1 để đồng bộ trạng thái!", "ACTION")
+                        r = _run_phase_safe(self._run_phase_1, "P1")
+                        if r is False: self._finish("stopped"); return
+
+                    # ⭐ FIX: Skip P2 nếu vừa chạy ở _handle_hijack Resume
+                    # (tránh P2 chạy 2 lần: chu kỳ 1 + chu kỳ 2+ liên tiếp)
+                    if getattr(self, '_skip_next_p2', False):
+                        self._skip_next_p2 = False
+                        self._log(
+                            "⏭️ Skip P2 — vừa chạy ở Resume (_handle_hijack). "
+                            "Train_spot đã lưu: " + str(get_train_spot(self.emu_id)))
+                    else:
+                        # P2
+                        r = _run_phase_safe(self._run_phase_2, "P2")
+                        if r is False: self._finish("stopped"); return
 
                 # [5] Countdown 10 phút
                 r = _run_countdown_safe()
@@ -1313,29 +1582,44 @@ class AutoRunnerThread(QThread):
 
                 if self._should_stop(): self._finish("stopped"); return
 
-                # [6] P3 — Về đại lý
-                r = _run_phase_safe(self._run_phase_3, "P3")
-                if r is False: self._finish("stopped"); return
+                # ⭐ v27.x: LẤY LƯỢT P4 — chỉ 1 acc bán tại 1 thời điểm
+                from team_manager import acquire_p4_turn, release_p4_turn
+                if not acquire_p4_turn(self.emu_id, self._should_stop):
+                    self._finish("stopped"); return
+                self.p4_turn_acquired.emit(self.emu_id)
+                self._user_info("🎫 Đã đến lượt bán đồ")
                 
-                # [8] Chờ 2s
-                if self._should_stop(): self._finish("stopped"); return
-                res = self._sleep_or_hijack(2.0)
-                if res is False: self._finish("stopped"); return
-                if res == "SKIP":
-                    if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
-                    continue
+                try:
+                    # ⭐ CHỤP LẠI TRẠNG THÁI TRỊ LIỆU NGAY TRƯỚC KHI P3 BẮT ĐẦU
+                    _current_healing = self.config.get('auto_healing', False)
+                    
+                    # [6] P3 — Về đại lý
+                    r = _run_phase_safe(self._run_phase_3, "P3")
+                    if r is False: self._finish("stopped"); return
+                    
+                    # [8] Chờ 2s
+                    if self._should_stop(): self._finish("stopped"); return
+                    res = self._sleep_or_hijack(2.0)
+                    if res is False: self._finish("stopped"); return
+                    if res == "SKIP":
+                        if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
+                        continue
 
-                # [9] P4 full
-                r = _run_phase_safe(self._run_phase_4, "P4")
-                if r is False: self._finish("stopped"); return
-                if r == "DISCONNECTED": self._finish("disconnect"); return
+                    # [9] P4 full (Truyền biến snapshot vào)
+                    r = _run_phase_safe(lambda: self._run_phase_4(healing_snapshot=_current_healing), "P4")
+                    if r is False: self._finish("stopped"); return
+                    if r == "DISCONNECTED": self._finish("disconnect"); return
 
-                # [10] Chờ 2s → quay lại
-                res = self._sleep_or_hijack(2.0)
-                if res is False: self._finish("stopped"); return
-                if res == "SKIP":
-                    if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
-                    continue
+                    # [10] Chờ 2s → quay lại
+                    res = self._sleep_or_hijack(2.0)
+                    if res is False: self._finish("stopped"); return
+                    if res == "SKIP":
+                        if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
+                        continue
+                finally:
+                    release_p4_turn(self.emu_id)
+                    self.p4_turn_released.emit(self.emu_id)
+                    self._user_info("🏁 Đã bán xong — nhường lượt cho acc khác")
 
         except Exception as e:
             import traceback
@@ -1467,31 +1751,41 @@ class AutoRunnerThread(QThread):
                     _skip_gd2_p3p4 = True
 
                 if not _skip_gd2_p3p4:
-                    # [P3] Retry về đại lý
-                    if self._should_stop(): self._finish("stopped"); return
-                    r = _run_phase_safe(self._run_phase_3, "P3")
-                    if r is False: self._finish("stopped"); return
-
-                    # ⭐ v24.2: Tắt P56 (P4 SHORT đã tắt bên trong _run_phase_3)
-                    if self._phase56_thread is not None:
-                        self._stop_scanner()
-
-                    # [P4 full] (P4 short đã được P3 gọi nội bộ)
-                    if self._should_stop(): self._finish("stopped"); return
+                    # ⭐ v27.x: LẤY LƯỢT P4
+                    from team_manager import acquire_p4_turn, release_p4_turn
+                    if not acquire_p4_turn(self.emu_id, self._should_stop):
+                        self._finish("stopped"); return
+                    self.p4_turn_acquired.emit(self.emu_id)
+                    self._user_info("🎫 Đã đến lượt bán đồ")
                     
-                    res = self._sleep_or_hijack(2.0)
-                    if res is False: self._finish("stopped"); return
+                    _current_healing = self.config.get('auto_healing', False) # ⭐ Snapshot
                     
-                    if res == "SKIP":
-                        if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
-                    else:
-                        r = _run_phase_safe(self._run_phase_4, "P4")
+                    try:
+                        # [P3] Retry về đại lý
+                        if self._should_stop(): self._finish("stopped"); return
+                        r = _run_phase_safe(self._run_phase_3, "P3")
                         if r is False: self._finish("stopped"); return
+
+                        # ⭐ v24.2: Tắt P56 (P4 SHORT đã tắt bên trong _run_phase_3)
+                        if self._phase56_thread is not None:
+                            self._stop_scanner()
+
+                        # [P4 full] (P4 short đã được P3 gọi nội bộ)
+                        if self._should_stop(): self._finish("stopped"); return
                         
                         res = self._sleep_or_hijack(2.0)
                         if res is False: self._finish("stopped"); return
-                        if res == "SKIP":
-                            if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
+                        
+                        if res != "SKIP":
+                            r = _run_phase_safe(lambda: self._run_phase_4(healing_snapshot=_current_healing), "P4")
+                            if r is False: self._finish("stopped"); return
+                            
+                            res = self._sleep_or_hijack(2.0)
+                            if res is False: self._finish("stopped"); return
+                    finally:
+                        release_p4_turn(self.emu_id)
+                        self.p4_turn_released.emit(self.emu_id)
+                        self._user_info("🏁 Đã bán xong — nhường lượt cho acc khác")
 
             # ══════════════════════════════════════════════════════════
             # GIAI ĐOẠN 3 — LOOP VÔ HẠN
@@ -1578,36 +1872,48 @@ class AutoRunnerThread(QThread):
                     if self._should_stop(): 
                         self._finish("stopped"); return
 
-                    # [6] P3 — Về đại lý
-                    r = _run_phase_safe(self._run_phase_3, "P3")
-                    if r is False: self._finish("stopped"); return
-                    if r == "SKIP":
+                    # ⭐ v27.x: LẤY LƯỢT P4
+                    from team_manager import acquire_p4_turn, release_p4_turn
+                    if not acquire_p4_turn(self.emu_id, self._should_stop):
+                        self._finish("stopped"); return
+                    self.p4_turn_acquired.emit(self.emu_id)
+                    self._user_info("🎫 Đã đến lượt bán đồ")
+                    
+                    _current_healing = self.config.get('auto_healing', False) # ⭐ Snapshot
+                    
+                    try:
+                        # [6] P3 — Về đại lý
+                        r = _run_phase_safe(self._run_phase_3, "P3")
+                        if r is False: self._finish("stopped"); return
+                        if r == "SKIP":
+                            res = self._sleep_or_hijack(2.0)
+                            if res is False: self._finish("stopped"); return
+                            continue
+
+                        # [8] Chờ 2s
+                        if self._should_stop(): self._finish("stopped"); return
                         res = self._sleep_or_hijack(2.0)
                         if res is False: self._finish("stopped"); return
                         if res == "SKIP":
+                            if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
                             continue
-                        continue
+
+                        # [9] P4 full
+                        r = _run_phase_safe(lambda: self._run_phase_4(healing_snapshot=_current_healing), "P4")
+                        if r is False: self._finish("stopped"); return
+
+                        # [10] Chờ 2s → quay lại
+                        res = self._sleep_or_hijack(2.0)
+                        if res is False: self._finish("stopped"); return
+                        if res == "SKIP":
+                            if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
+                            continue
+                    finally:
+                        release_p4_turn(self.emu_id)
+                        self.p4_turn_released.emit(self.emu_id)
+                        self._user_info("🏁 Đã bán xong — nhường lượt cho acc khác")
                 finally:
                     pass  # ⭐ v24.2: P56 vẫn chạy sang P4
-
-                # [8] Chờ 2s
-                if self._should_stop(): self._finish("stopped"); return
-                res = self._sleep_or_hijack(2.0)
-                if res is False: self._finish("stopped"); return
-                if res == "SKIP":
-                    if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
-                    continue
-
-                # [9] P4 full
-                r = _run_phase_safe(self._run_phase_4, "P4")
-                if r is False: self._finish("stopped"); return
-
-                # [10] Chờ 2s → quay lại
-                res = self._sleep_or_hijack(2.0)
-                if res is False: self._finish("stopped"); return
-                if res == "SKIP":
-                    if not self._sleep_or_hijack(2.0): self._finish("stopped"); return
-                    continue
 
         except Exception as e:
             import traceback
@@ -1649,15 +1955,27 @@ class AutoRunnerThread(QThread):
         except Exception:
             pass
 
-    def toggle_pause(self):
+    def toggle_pause(self, trigger_resync=True):
         self.is_paused = not self.is_paused
         if self.is_paused:
             self._log("⏸️ Đã TẠM DỪNG Auto. Tắt Scanner để nhường quyền thao tác.", "WARNING")
+            if getattr(self, '_phase56_thread', None):
+                self._phase56_thread.is_paused = True
             self._stop_scanner()
         else:
-            self._log("▶️ TIẾP TỤC Auto. Sẽ chạy lại P1 → P2 trước khi Train tiếp.", "ACTION")
-            self.resume_pending = True  # ⭐ Đánh dấu cần chạy P1 → P2
+            self._log("▶️ TIẾP TỤC Auto. Bật lại P6 để tiếp tục quét...", "ACTION")
+            self.was_hijacked = False
             self._start_scanner(p5=False, p6=True)
+            
+            # ⭐ FIX: Chỉ trigger P1+P2 resync khi config thực sự đổi
+            if trigger_resync:
+                self._log("▶️ RESUME — Config đổi, sẽ chạy P1 → P2 để đồng bộ...", "ACTION")
+                self.resume_pending = True
+                set_hijack(self.emu_id)
+            else:
+                self._log("▶️ RESUME — Config không đổi, countdown tiếp tục từ điểm dừng", "ACTION")
+                # KHÔNG set hijack, KHÔNG resume_pending
+                # → Countdown tự nhiên tiếp tục (start += 0.5 mỗi tick pause)
         return self.is_paused
 
     def trigger_force_sell(self):
@@ -1696,6 +2014,7 @@ class Phase56ScannerThread(QThread):
         self.is_running = True
         self.scan_p5 = scan_p5  # ⭐ Cờ bật/tắt P5
         self.scan_p6 = scan_p6  # ⭐ Cờ bật/tắt P6
+        self.is_paused = False  # ⭐ Cờ Tạm Dừng
         # ⭐ v24.5: Cho phép override interval từ ngoài
         if loop_interval is not None:
             self.LOOP_INTERVAL = loop_interval
@@ -1726,6 +2045,11 @@ class Phase56ScannerThread(QThread):
         p6_count = 0
 
         while self.is_running and not is_global_stop():
+            # ⭐ FIX: Dừng quét nếu đang Tạm Dừng
+            if self.is_paused:
+                time.sleep(0.5)
+                continue
+
             attempt += 1
 
             # ── 1 lần chụp cho CẢ P5 + P6 ──
@@ -1751,18 +2075,25 @@ class Phase56ScannerThread(QThread):
                     self._log(f"❌ Lỗi detect P6: {e}", "ERROR")
 
             if self.scan_p6 and info6 and info6.get('detected', False):
-                p6_count += 1
-                self._log(
-                    f"✅ #{attempt} TRỌNG THƯƠNG → hồi sinh "
-                    f"| tổng={p6_count}", "ACTION")
-                try:
-                    tm.handle_phase_6_once(
-                        client_mode='LDPLAYER',
-                        emu_id=self.emu_id,
-                        frame_bgr=frame_bgr)
-                except Exception as e:
-                    self._log(f"❌ Lỗi P6 execute: {e}", "ERROR")
-                # Nghỉ 2s sau P6 trước khi scan lại
+                # ⭐ NEW: Chỉ set flag + hijack. KHÔNG chạy 14 bước P6 tại đây.
+                # Main thread sẽ acquire P4 lock → chạy P6 tuần tự → chạy P4.
+                # → Chỉ 1 acc xử lý P6+P4 tại 1 thời điểm → không lag ADB.
+                from team_manager import (
+                    is_p6_detected, set_p6_detected, set_hijack)
+                
+                if not is_p6_detected(self.emu_id):
+                    p6_count += 1
+                    self._log(
+                        f"✅ #{attempt} TRỌNG THƯƠNG → set flag, "
+                        f"chờ main thread xử lý | tổng={p6_count}", "ACTION")
+                    set_p6_detected(self.emu_id)
+                    set_hijack(self.emu_id)
+                else:
+                    self._log(
+                        f"⏳ #{attempt} TRỌNG THƯƠNG vẫn hiện — "
+                        f"chờ main thread xử lý", "INFO")
+                
+                # Nghỉ 2s trước khi scan lại
                 if not self._interruptible_sleep(2.0):
                     break
                 continue
@@ -2210,16 +2541,14 @@ class MouseBlockHookThread(QThread):
     Callback phải return RẤT NHANH (<1s) → chỉ check bounds, không xử lý UI.
     """
     blocked_click = pyqtSignal(int)   # hwnd LDPlayer bị chặn
+    sync_click_signal = pyqtSignal(int, int, int, int) # (rel_x, rel_y, client_w, client_h)
 
-    def __init__(self, auto_hwnds_set, parent=None):
-        """
-        auto_hwnds_set: set[int] chia sẻ với main thread (GIL an toàn).
-        Main thread cập nhật set khi auto start/stop.
-        """
+    def __init__(self, auto_hwnds_set, main_window=None, parent=None):
         super().__init__(parent)
         self._running = True
         self._hook = None
-        self._auto_hwnds = auto_hwnds_set  # reference, không copy
+        self._auto_hwnds = auto_hwnds_set
+        self.mw = main_window # Truyền MainWindow vào để check sync state
 
     def _call_next(self, nCode, wParam, lParam):
         try:
@@ -2265,8 +2594,6 @@ class MouseBlockHookThread(QThread):
 
             # Snapshot set (tránh RuntimeError nếu main thread sửa giữa chừng)
             hwnds = list(self._auto_hwnds)
-            if not hwnds:
-                return self._call_next(nCode, wParam, lParam)
 
             import win32gui
             import win32process
@@ -2299,15 +2626,32 @@ class MouseBlockHookThread(QThread):
             target_hwnd = 0
             
             if topmost_hwnd:
-                # Lấy cửa sổ gốc (phòng trường hợp click vào widget con bên trong game)
                 GA_ROOT = 2
                 root_hwnd = win32gui.GetAncestor(topmost_hwnd, GA_ROOT) or topmost_hwnd
+                target_hwnd = int(root_hwnd)
                 
-                # ⭐ v25.0: Block TẤT CẢ click vào LDPlayer đang auto
-                # (không còn nút DỪNG trên overlay → user dùng nút trên tool)
-                if int(root_hwnd) in hwnds:
+                # ⭐ CHECK SYNC MODE
+                if self.mw and getattr(self.mw, 'sync_enabled', False):
+                    # Lấy HWND hiện tại của Tab Chính
+                    current_main_hwnd = self.mw.ld_hwnd_cache.get(self.mw.main_emu_id)
+                    if current_main_hwnd is None:
+                        current_main_hwnd = self.mw._get_ldplayer_hwnd(self.mw.main_emu_id)
+                    
+                    # Nếu target_hwnd khớp với Tab Chính hiện tại (ép kiểu int để so sánh)
+                    if int(target_hwnd) == int(current_main_hwnd or 0):
+                        try:
+                            left, top, right, bot = win32gui.GetClientRect(target_hwnd)
+                            pt = win32gui.ScreenToClient(target_hwnd, (cx, cy))
+                            rel_x, rel_y = pt[0], pt[1]
+                            w, h = right - left, bot - top
+                            if w > 0 and h > 0:
+                                self.sync_click_signal.emit(rel_x, rel_y, w, h)
+                        except Exception:
+                            pass
+                        return self._call_next(nCode, wParam, lParam)
+
+                if target_hwnd in hwnds:
                     is_inside_ld = True
-                    target_hwnd = int(root_hwnd)
                         
             # Nếu click vào vùng game -> Block tuyệt đối
             if is_inside_ld:
@@ -2626,8 +2970,12 @@ class WindowArrangerThread(QThread):
                 import win32gui
                 import win32con
                 fg_hwnd = win32gui.GetForegroundWindow()
+                if not win32gui.IsWindow(fg_hwnd):
+                    self._interruptible_sleep(0.2)
+                    continue
+                    
                 root_hwnd = win32gui.GetAncestor(fg_hwnd, win32con.GA_ROOT)
-                if not root_hwnd:
+                if not root_hwnd or not win32gui.IsWindow(root_hwnd):
                     root_hwnd = fg_hwnd
                     
                 fg_title = (win32gui.GetWindowText(fg_hwnd) or "").lower()
@@ -2974,14 +3322,16 @@ class MainWindow(QMainWindow):
         except Exception as e:
             logging.warning(f"[GUI] Lỗi load icon: {e}")
 
-        # ⭐ Ẩn nút Maximize an toàn bằng PyQt
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowMaximizeButtonHint)
-        
         self.setMinimumSize(1150, 750)
         self.showMaximized()
         
-        # ⭐ Ép lại tỷ lệ chia màn hình ngay sau khi cửa sổ hiển thị xong
-        QTimer.singleShot(200, self._apply_splitter_ratio)
+        # ⭐ Chặn nút Phóng to / Thu nhỏ (Disable Maximize/Minimize Box)
+        QTimer.singleShot(100, self._disable_max_min_buttons)
+        
+        # ⭐ Ép lại tỷ lệ chia màn hình (3 lần để chắc chắn không bị QSplitter tự động điều chỉnh)
+        QTimer.singleShot(500, self._apply_splitter_ratio)
+        QTimer.singleShot(1500, self._apply_splitter_ratio)
+        QTimer.singleShot(3000, self._apply_splitter_ratio)
 
         self.adb = ADBController()
         self.workers = {}
@@ -3023,15 +3373,17 @@ class MainWindow(QMainWindow):
         # ⭐ v24.0: ADB health monitor per-acc
         self.health_monitors = {}          # {emu_id: ADBHealthMonitorThread}
         self.countdown_labels = {}         # {emu_id: QLabel}  (trong table)
-        # ⭐ v23.18: Mode radio (ComboBox) + storage
-        self.table_mode_combos = {}        # {emu_id: QComboBox}
-        self.account_modes = {}            # {emu_id: "stay" | "goto"}
+        # ⭐ UI mới: Chỉ còn mode "Tại bãi" — Checkbox Trị liệu thay cho ComboBox mode
+        self.table_healing_checkboxes = {}   # {emu_id: QCheckBox}
+        self.table_mode_combos = {}          # giữ rỗng để không phá code cũ
+        self.account_modes = {}              # luôn = "stay"
         # ⭐ v23.19: Chu kỳ per-acc (spinbox trong bảng)
         self.table_cycle_spins = {}        # {emu_id: QSpinBox}
         self.account_cycles = {}           # {emu_id: int (phút)}
         # ⭐ MỚI: Checkbox Mời Tổ Đội per-acc
         self.table_team_invite_checkboxes = {}   # {emu_id: QCheckBox}
         self.account_team_invite = {}            # {emu_id: bool}
+        self.account_healing_states = {}         # ⭐ MỚI: Lưu trạng thái Trị liệu
         # ⭐ v23.21: Ẩn/hiện LDPlayer per-acc
         self.table_eye_buttons = {}        # {emu_id: QPushButton}
         self.ld_hidden_states = {}         # {emu_id: bool} — True = đang ẩn
@@ -3045,6 +3397,10 @@ class MainWindow(QMainWindow):
         self.money_summary = {}            # {emu_id: {'total', 'cycles', 'deltas'}}
         # ⭐ MỚI: Lưu tổng vàng tích lũy per-acc để hiển thị trên cột UI
         self.account_money_earned = {}     # {emu_id: int}
+        # ⭐ v27.x: Cờ đánh dấu acc đang bán đồ → disable Pause + Sell
+        self.account_is_selling = {}       # {emu_id: bool}
+        # ⭐ v27.x: Lưu trạng thái Train (để enable/disable nút Pause + Sell)
+        self.account_train_states = {}     # {emu_id: bool}
         # ⭐ MỚI: Lưu lịch sử vàng để vẽ biểu đồ {emu_id: [(giây, vàng), ...]}
         self.account_money_history = {}
         # ⭐ MỚI: Lưu thời gian bắt đầu chạy của từng acc để tính TB 1h
@@ -3073,6 +3429,14 @@ class MainWindow(QMainWindow):
         self._is_ld_hidden_by_focus = False # ⭐ Cờ ẩn LD khi click app khác
         self._is_swapping = False # ⭐ Cờ chống loop khi Swap Tab
         self._is_popup_open = False # ⭐ Cờ chống ẩn LD khi có popup
+        
+        # ⭐ SYNC INPUT STATE
+        self.sync_enabled = False
+        self.sync_main_hwnd = None
+        self.sync_last_click_time = 0.0
+        self.table_sync_checkboxes = {}
+        self.table_team_combos = {}
+        self.sync_master_checkbox = None
 
         self.apply_dark_theme()
         self.init_ui()
@@ -3085,6 +3449,13 @@ class MainWindow(QMainWindow):
         
         # ⭐ v25.7: Xóa screenshots khi đăng nhập thành công (giảm dung lượng)
         clear_all_screenshots()
+        
+        # ⭐ v27.x: Check ADB ngay khi khởi động
+        if not os.path.exists(self.adb.adb_path):
+            QTimer.singleShot(500, lambda: QMessageBox.warning(
+                self, "Lỗi kết nối ADB", 
+                f"Không tìm thấy file adb.exe tại:\n{self.adb.adb_path}\n\n"
+                f"Vui lòng vào tab [⚙️ ADB] để trỏ đường dẫn đúng!"))
         
         # ⭐ FIX: Tăng lên 1500ms để chờ giao diện PyQt render xong kích thước khung Game
         # trước khi tiến hành quét và tự động sắp xếp LDPlayer
@@ -3251,19 +3622,18 @@ class MainWindow(QMainWindow):
         expected_idx = self._get_emu_index_from_id(emu_id)
 
         try:
-            import win32gui
+            import win32gui, re
             for tl, br, w, h, hwnd in windows:
                 title = win32gui.GetWindowText(hwnd).strip().lower()
-                if not title.startswith("ldplayer"):
+                if "ldplayer" not in title:
                     continue
-                if expected_idx == 0:
-                    if title == "ldplayer" or title.startswith("ldplayer ") or title.startswith("ldplayer-"):
-                        return (tl, br, w, h)
-                if expected_idx > 0:
-                    if (f"ldplayer-{expected_idx}" in title 
-                        or f"ldplayer {expected_idx}" in title
-                        or title.startswith(f"ldplayer{expected_idx}")):
-                        return (tl, br, w, h)
+                # ⭐ v27.x: Tìm HWND bằng Regex (Hỗ trợ tiêu đề có chữ "Thần Long")
+                m = re.search(r'ldplayer[-_ ]?(\d*)', title)
+                if not m:
+                    continue
+                actual_idx = int(m.group(1)) if m.group(1) else 0
+                if actual_idx == expected_idx:
+                    return (tl, br, w, h)
         except Exception as e:
             logging.warning(f"[WinMap] Lỗi match title: {e}")
 
@@ -3290,7 +3660,15 @@ class MainWindow(QMainWindow):
         if emu_id not in self.overlay_pos_timers:
             t = QTimer(self)
             t.timeout.connect(lambda eid=emu_id: self._reposition_overlay(eid))
-            t.start(100)  # ⭐ FIX: 50ms → 100ms — giảm tải và bớt chớp
+            # ⭐ v26.x: Giãn interval khi >= 10 acc — tránh đơ UI do dồn 10+ QTimer
+            n_acc = len(self.auto_workers)
+            if n_acc < 10:
+                interval_ms = 100   # nhẹ nhàng
+            elif n_acc < 12:
+                interval_ms = 200   # 10-11 acc
+            else:
+                interval_ms = 300   # 12 acc — giãn tối đa
+            t.start(interval_ms)
             self.overlay_pos_timers[emu_id] = t
 
     def _hide_overlay(self, emu_id):
@@ -3648,6 +4026,7 @@ class MainWindow(QMainWindow):
                 self._auto_hwnds_set, self)
             self._mouse_hook_thread.blocked_click.connect(
                 self._on_click_blocked)
+            self._mouse_hook_thread.sync_click_signal.connect(self._on_sync_click)
             self._mouse_hook_thread.start()
             logging.info("[MouseHook] 👁️ Đã khởi động mouse hook")
         except Exception as e:
@@ -4023,12 +4402,14 @@ class MainWindow(QMainWindow):
             try:
                 is_main = (emu_id == self.main_emu_id)
                 is_running = (emu_id in running_ids)
+                is_selling = self.account_is_selling.get(emu_id, False)  # ⭐ v27.x
+                is_training = self.account_train_states.get(emu_id, False) # ⭐ v27.x
                 worker = self.auto_workers.get(emu_id)
                 is_paused = worker.is_paused if worker else False
 
-                if is_running and is_main:
+                # ⭐ v27.x: Chỉ enable khi đang Train + KHÔNG bán đồ
+                if is_running and is_main and not is_selling and is_training:
                     btn.setEnabled(True)
-                    # Cập nhật lại Icon và Màu sắc tương ứng với trạng thái thực tế
                     if is_paused:
                         btn.setText("▶")
                         btn.setStyleSheet(self.PLAY_ENABLED_STYLE + " padding: 0px; text-align: center;")
@@ -4045,27 +4426,18 @@ class MainWindow(QMainWindow):
             try:
                 is_main = (emu_id == self.main_emu_id)
                 is_running = (emu_id in running_ids)
+                is_selling = self.account_is_selling.get(emu_id, False)  # ⭐ v27.x
+                is_training = self.account_train_states.get(emu_id, False) # ⭐ v27.x
                 worker = self.auto_workers.get(emu_id)
                 is_paused = worker.is_paused if worker else False
                 
-                # Sell chỉ được phép khi là Tab Chính, đang chạy, và KHÔNG bị Pause
-                if is_running and is_main and not is_paused:
+                # ⭐ v27.x: Sell enable khi đang Train + KHÔNG pause + KHÔNG bán
+                if is_running and is_main and not is_paused and not is_selling and is_training:
                     btn.setEnabled(True)
                     btn.setStyleSheet("background-color: #EF4444; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
                 else:
                     btn.setEnabled(False)
                     btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
-            except Exception:
-                pass
-
-        for emu_id, combo in self.table_mode_combos.items():
-            try:
-                is_main = (emu_id == self.main_emu_id)
-                is_running = (emu_id in running_ids)
-                if is_main and not is_running:
-                    combo.setEnabled(True) # Chỉ mở khóa khi là Tab Chính VÀ chưa chạy
-                else:
-                    combo.setEnabled(False)
             except Exception:
                 pass
 
@@ -4079,26 +4451,6 @@ class MainWindow(QMainWindow):
                     spin.setEnabled(False)
             except Exception:
                 pass
-
-        # ⭐ v23.18: Disable ComboBox mode khi auto đang chạy
-        for emu_id, combo in self.table_mode_combos.items():
-            try:
-                combo.setEnabled(emu_id not in running_ids)
-            except Exception:
-                pass
-
-        # ⭐ v23.19: Disable SpinBox chu kỳ khi auto đang chạy
-        for emu_id, spin in self.table_cycle_spins.items():
-            try:
-                spin.setEnabled(emu_id not in running_ids)
-            except Exception:
-                pass
-
-        # ⭐ v23.28: Sync nút ▶/⏹ ở vùng config
-        try:
-            self._refresh_config_toggle_btn()
-        except Exception:
-            pass
 
         QApplication.processEvents()
 
@@ -4134,6 +4486,20 @@ class MainWindow(QMainWindow):
         except Exception as e:
             logging.warning(f"[Cycle] Lỗi: {e}")
 
+    def _on_healing_checkbox_changed(self, emu_id, state):
+        """Lưu state Trị liệu cho acc cụ thể (từ checkbox trong bảng)."""
+        if not emu_id:
+            return
+        
+        checked = (state == Qt.Checked)
+        self.account_healing_states[emu_id] = checked
+        
+        # Live update vào worker đang chạy (nếu có)
+        worker = self.auto_workers.get(emu_id)
+        if worker is not None:
+            worker.config['auto_healing'] = checked
+        logging.info(f"[Trị Liệu] {emu_id} → {'ON ✅' if checked else 'OFF ❌'}")
+
     # ⭐ MỚI: User tick/bỏ tick checkbox Mời Tổ Đội
     def _on_team_invite_changed(self, emu_id, checked):
         """Lưu state Mời Tổ Đội + live update vào worker đang chạy."""
@@ -4150,11 +4516,32 @@ class MainWindow(QMainWindow):
             logging.warning(f"[Team Invite] Lỗi: {e}")
 
     def _on_char_info_tick(self, emu_id, name, level):
-        """Update tên cho đúng dòng emu_id (Bỏ cấp độ)."""
+        """Update tên cho đúng dòng emu_id (Bỏ cấp độ).
+        ⭐ v26.x: Double-check cột ID của dòng — chống gán nhầm tên khi 12 acc."""
         try:
             row = self._find_row_by_emu(emu_id)
             if row < 0:
                 return
+
+            # ⭐ v26.x: Đọc lại cột ID (cột 1) và verify khớp emu_id trước khi gán
+            id_item = self.table.item(row, 1)
+            if id_item is None:
+                return
+            cell_id = id_item.text().strip()
+
+            # Chuẩn hóa emu_id để so sánh (hỗ trợ cả dạng đầy đủ & rút gọn)
+            short_id = emu_id
+            if emu_id.startswith("emulator-"):
+                short_id = emu_id.replace("emulator-", "", 1)
+            elif ":" in emu_id:
+                short_id = emu_id.rsplit(":", 1)[-1]
+
+            if cell_id not in (emu_id, short_id):
+                logging.warning(
+                    f"[CharInfoTick] ⚠️ Row {row} không khớp ID: "
+                    f"cell='{cell_id}' vs emu='{emu_id}' → BỎ QUA gán tên")
+                return
+
             name_item = self.table.item(row, 2)
             if name_item:
                 name_item.setText(name or "—")
@@ -4318,8 +4705,9 @@ class MainWindow(QMainWindow):
     def _on_chart_emu_changed(self):
         if not hasattr(self, 'cb_chart_emu'):
             return
-        # Lấy Full ID từ Data
-        emu_id = self.cb_chart_emu.currentData()
+        # ⭐ v27.x FIX: currentData() trả về short_id, cần map ra full_id
+        short_id = self.cb_chart_emu.currentData()
+        emu_id = self._short_to_full_emu_id(short_id) or short_id
         self._update_chart(emu_id)
 
     def _set_status_for_emu(self, emu_id, text, color_hex):
@@ -4335,38 +4723,11 @@ class MainWindow(QMainWindow):
     # ⭐ v23.28: CONFIG PER-ACCOUNT (Map + Bãi riêng mỗi acc)
     # ================================================================
     def _on_config_emu_changed(self, emu_id):
-        """Khi user đổi acc ở combo 'Giả lập ID' — load Map/Bãi của acc đó."""
+        """Khi user đổi acc ở combo 'Giả lập ID' — chỉ log, không load Map/Bãi nữa."""
         try:
             if not emu_id or emu_id.startswith("("):
                 return
-
-            # Block signals để tránh recursive
-            self.cb_train_map.blockSignals(True)
-            self.cb_train_spot.blockSignals(True)
-
-            saved = self.account_spots.get(emu_id)
-            if saved:
-                map_name, spot_name = saved
-                # Load Map
-                idx_map = self.cb_train_map.findText(map_name)
-                if idx_map >= 0:
-                    self.cb_train_map.setCurrentIndex(idx_map)
-                    # Load spots cho Map này
-                    info = TRAIN_LOCATIONS.get(map_name, {})
-                    self.cb_train_spot.clear()
-                    for sp in info.get('spots', {}).keys():
-                        self.cb_train_spot.addItem(sp)
-                    # Load Spot
-                    idx_spot = self.cb_train_spot.findText(spot_name)
-                    if idx_spot >= 0:
-                        self.cb_train_spot.setCurrentIndex(idx_spot)
-
-            self.cb_train_map.blockSignals(False)
-            self.cb_train_spot.blockSignals(False)
-
-            self._update_goto_preview()
-            self._refresh_config_toggle_btn()
-            logging.info(f"[Config] Loaded config cho {emu_id}: {saved}")
+            logging.debug(f"[Config] Đã chọn acc: {emu_id}")
         except Exception as e:
             logging.warning(f"[Config] Lỗi _on_config_emu_changed: {e}")
 
@@ -4544,11 +4905,12 @@ class MainWindow(QMainWindow):
         windows = []
         
         def cb(hwnd, _):
-            # ⭐ FIX: Bỏ check IsWindowVisible để tìm được cửa sổ Minimize/Hidden
+            # ⭐ FIX: Bỏ check IsWindowVisible để tìm được cả cửa sổ Minimize/Hidden
             title = win32gui.GetWindowText(hwnd).lower()
             
-            # ⭐ FIX: Bắt buộc title phải bắt đầu bằng ldplayer hoặc chứa leidian
-            if not title.startswith("ldplayer") and 'leidian' not in title:
+            # ⭐ v27.x FIX: Chỉ cần chứa 'ldplayer' hoặc 'leidian' là được
+            # (Vì khi vào game, title đổi thành "Thần Long Mobile - LDPlayer-1")
+            if 'ldplayer' not in title and 'leidian' not in title:
                 return True
                 
             exclude_kw = ("administrator:", "cmd.exe", "auto pro", "auto bot", "universal auto", 
@@ -4578,16 +4940,20 @@ class MainWindow(QMainWindow):
         try:
             for hwnd_candidate in windows:
                 title = win32gui.GetWindowText(hwnd_candidate).strip().lower()
-                if not title.startswith("ldplayer"):
+                if 'ldplayer' not in title:
                     continue
                 match = False
                 if expected_idx == 0:
-                    if title == "ldplayer" or title.startswith("ldplayer ") or title.startswith("ldplayer-"):
+                    # Khớp với "LDPlayer" hoặc "Thần Long... - LDPlayer"
+                    if "ldplayer" in title and "ldplayer-" not in title and "ldplayer " not in title:
+                        match = True
+                    elif title == "ldplayer":
                         match = True
                 elif expected_idx > 0:
+                    # Khớp với "LDPlayer-1" hoặc "Thần Long... - LDPlayer-1"
                     if (f"ldplayer-{expected_idx}" in title 
                         or f"ldplayer {expected_idx}" in title
-                        or title.startswith(f"ldplayer{expected_idx}")):
+                        or f"ldplayer{expected_idx}" in title):
                         match = True
                         
                 if match:
@@ -4750,6 +5116,7 @@ class MainWindow(QMainWindow):
         """
         ⭐ v24.20 FIX: Wrapper — precheck async.
         ⭐ v24.23: Warning khi chạy acc thứ 4 trở lên.
+        ⭐ v26.x: Chặn CỨNG khi đã đạt 12 acc.
         """
         if emulator_id in self.auto_workers:
             return
@@ -4759,7 +5126,16 @@ class MainWindow(QMainWindow):
                 "Auto Runner chỉ hỗ trợ giả lập LDPlayer (ADB).")
             return
 
-        # ⭐ Đã xóa check LDPlayer bị ẩn
+        # ⭐ v26.x: CHẶN CỨNG — tối đa 12 acc (thay vì chỉ warning từ acc 4)
+        if len(self.auto_workers) >= 12:
+            self.append_log(
+                time.strftime("%H:%M:%S"), "WARNING",
+                f"⛔ Đã đạt giới hạn 12 acc — từ chối chạy thêm {emulator_id}")
+            QMessageBox.warning(
+                self, "Đã đạt giới hạn",
+                f"Tool đã chạy tối đa <b>12 tài khoản</b> cùng lúc.\n\n"
+                f"Vui lòng bấm ⏹ dừng bớt acc trước khi chạy thêm.")
+            return
 
         # ⭐ v24.23: Warning khi đang có ≥3 acc chạy (acc thứ 4 trở lên)
         if len(self.auto_workers) >= 3:
@@ -4770,8 +5146,9 @@ class MainWindow(QMainWindow):
             msg.setInformativeText(
                 f"Bạn đang có <b>{len(self.auto_workers)}</b> tài khoản "
                 f"chạy auto cùng lúc.\n\n"
-                f"⚠️ <b>Nhà phát hành sẽ biết bạn đang sử dụng tool,</b> "
-                f"gây ảnh hưởng đến account của bạn.\n\n"
+                f"⚠️ <b>Hệ thống có thể hiển thị Captcha khi sử dụng, "
+                f"nên yêu cầu bạn phải sử dụng Fake IP để chạy nhé!</b>\n\n"
+                f"⚠️ <i>Nếu có bug thì không phải do tool nhé!</i>\n\n"
                 f"Bạn có chắc chắn vẫn muốn sử dụng &gt; 3 tài khoản?"
             )
             msg.setTextFormat(Qt.RichText)
@@ -4817,24 +5194,19 @@ class MainWindow(QMainWindow):
         # ⭐ v24.72: Bắt đầu đếm thời gian sử dụng (chỉ lần đầu Play)
         self._start_usage_timer()
 
-        # ⭐ v23.18: Đọc mode từ ComboBox
-        mode = self.account_modes.get(emulator_id, "stay")
-        use_train_ui = (mode == "goto")
         # ⭐ v23.19: Đọc chu kỳ per-acc
         cycle_min = self.account_cycles.get(
             emulator_id, DEFAULT_CYCLE_MINUTES)
-        logging.info(f"[Start] {emulator_id} mode={mode} cycle={cycle_min}p")
+        logging.info(f"[Start] {emulator_id} mode=Tại bãi cycle={cycle_min}p")
 
-        # ⭐ v23.28: Truyền emu_id để build @GOTO từ account_spots[emu_id]
         config = self.get_current_config(
-            use_train_ui=use_train_ui, cycle_min=cycle_min,
+            use_train_ui=False, cycle_min=cycle_min,
             emu_id=emulator_id)
         # ⭐ v24.5: Truyền số acc đang chạy để worker tự điều chỉnh
         config['_running_acc_count'] = len(self.auto_workers) + 1
         config['auto_invite_team'] = self.account_team_invite.get(
             emulator_id, False)
-        if use_train_ui:
-            config['start_with_phase_7'] = True
+        config['auto_healing'] = self.account_healing_states.get(emulator_id, True)
 
         worker = AutoRunnerThread(self.adb, emulator_id, config, self.emitter)
         worker.finished_signal.connect(self._on_auto_worker_finished)
@@ -4847,6 +5219,7 @@ class MainWindow(QMainWindow):
 
         # ⭐ Lưu thời gian bắt đầu của acc này để tính TB 1h
         self.account_start_times[emulator_id] = time.time()
+        self.account_train_states[emulator_id] = False  # Ban đầu chưa Train
 
         # ⭐ KHÔNG reset vàng khi bấm Play. Giữ nguyên số vàng đã cộng dồn trước đó.
         _row = self._find_row_by_emu(emulator_id)
@@ -4928,40 +5301,83 @@ class MainWindow(QMainWindow):
             logging.warning(f"[Stop] Lỗi clear train_spot: {e}")
 
     def _on_train_state_changed(self, emu_id, is_training):
+        self.account_train_states[emu_id] = is_training
         pause_btn = self.table_pause_buttons.get(emu_id)
         sell_btn = self.table_sell_buttons.get(emu_id)
         
         if is_training:
+            # ⭐ v27.x: Đang train → reset cờ selling (đã quay về bãi)
+            self.account_is_selling[emu_id] = False
+            
             if pause_btn:
                 pause_btn.setEnabled(True)
-                # ⭐ FIX: Thêm padding 0px
                 pause_btn.setStyleSheet("background-color: #F59E0B; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
             if sell_btn:
                 sell_btn.setEnabled(True)
-                # ⭐ FIX: Thêm padding 0px
                 sell_btn.setStyleSheet("background-color: #EF4444; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
         else:
-            # ⭐ FIX: Nếu là Tab Chính đang chạy, luôn giữ Enable nút Pause
-            if emu_id == self.main_emu_id and emu_id in self.auto_workers:
-                if pause_btn:
-                    pause_btn.setEnabled(True)
-                    if pause_btn.text() == "⏸":
-                        pause_btn.setStyleSheet("background-color: #F59E0B; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
-            else:
-                if pause_btn:
-                    pause_btn.setEnabled(False)
-                    pause_btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
-                    pause_btn.setText("⏸") # Đổi lại Emoji
+            # ⭐ v27.x: Rời khỏi train → đánh dấu đang bán đồ
+            # (countdown xong / user SELL / P6 hijack → đều vào P3/P4)
+            self.account_is_selling[emu_id] = True
             
+            # Disable CẢ 2 nút bất kể tab chính hay phụ
+            if pause_btn:
+                pause_btn.setEnabled(False)
+                pause_btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
+                if pause_btn.text() == "▶":
+                    pause_btn.setText("⏸")  # Reset Emoji
             if sell_btn:
                 sell_btn.setEnabled(False)
                 sell_btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
 
     def _toggle_pause_auto(self, emu_id):
         worker = self.auto_workers.get(emu_id)
-        if not worker: return
+        if not worker:
+            return
         
-        is_now_paused = worker.toggle_pause()
+        # ⭐ v27.x: Chặn Pause khi đang bán đồ
+        if self.account_is_selling.get(emu_id, False):
+            self.append_log(
+                time.strftime("%H:%M:%S"), "WARNING",
+                f"⛔ Không thể Pause {emu_id} — đang bán đồ")
+            return
+        
+        # ⭐ FIX: Nếu đang Pause (sắp Resume) — check config TRƯỚC toggle_pause
+        # → Chỉ chạy P1+P2 nếu config thực sự thay đổi (Map/Bãi/Trị liệu)
+        _needs_resync = False
+        was_paused = worker.is_paused
+        if was_paused:
+            try:
+                cycle_min = self.account_cycles.get(emu_id, DEFAULT_CYCLE_MINUTES)
+                
+                new_config = self.get_current_config(
+                    use_train_ui=False, cycle_min=cycle_min, emu_id=emu_id)
+                new_config['_running_acc_count'] = max(len(self.auto_workers), 1)
+                new_config['auto_invite_team'] = self.account_team_invite.get(
+                    emu_id, False)
+                new_config['auto_healing'] = self.account_healing_states.get(emu_id, True)
+                
+                worker.config = new_config
+                
+                # ⭐ FIX: LUÔN resync P1+P2 khi Resume — bỏ so sánh config
+                # (vì old_spot/new_spot đều hard-code @GOTO_2_218_199 → luôn giống nhau)
+                # User có thể đã di chuyển char sang bãi khác khi Pause → phải đọc lại
+                _needs_resync = True
+                logging.info(
+                    f"[Resume] 🔄 Resume → chạy P1 + P2 để đọc vị trí MỚI từ clipboard")
+                
+                try:
+                    clear_train_spot(emu_id=emu_id)
+                    logging.info(
+                        f"[Resume] 🗑️ Clear train_spot cũ → P2 sẽ ghi đè vị trí MỚI")
+                except Exception:
+                    pass
+            except Exception as e:
+                _needs_resync = True  # Safe default
+                logging.warning(f"[Resume] Lỗi check config: {e}")
+        
+        # Toggle pause với trigger_resync (chỉ khi config đổi)
+        is_now_paused = worker.toggle_pause(trigger_resync=_needs_resync)
         btn = self.table_pause_buttons.get(emu_id)
         sell_btn = self.table_sell_buttons.get(emu_id)
         
@@ -4974,7 +5390,7 @@ class MainWindow(QMainWindow):
             except Exception: pass
             
             if btn:
-                btn.setText("▶") # ⭐ FIX: Dùng icon Play
+                btn.setText("▶")
                 btn.setStyleSheet(self.PLAY_ENABLED_STYLE + " padding: 0px; text-align: center;")
                 btn.setToolTip("Tiếp tục Auto")
             if sell_btn:
@@ -4984,49 +5400,6 @@ class MainWindow(QMainWindow):
         else:
             self._show_overlay(emu_id)
             
-            # ⭐ v25.8 (Option B): BƯỚC 1 — Cập nhật config MỚI từ UI
-            # → P2 cycle 1 sẽ dùng Map+Bãi mới nếu user đã đổi trong lúc Pause
-            try:
-                mode = self.account_modes.get(emu_id, "stay")
-                use_train_ui = (mode == "goto")
-                cycle_min = self.account_cycles.get(emu_id, DEFAULT_CYCLE_MINUTES)
-                
-                new_config = self.get_current_config(
-                    use_train_ui=use_train_ui, cycle_min=cycle_min, emu_id=emu_id)
-                new_config['_running_acc_count'] = max(len(self.auto_workers), 1)
-                new_config['auto_invite_team'] = self.account_team_invite.get(
-                    emu_id, False)
-                if use_train_ui:
-                    new_config['start_with_phase_7'] = True
-                
-                # So sánh config cũ vs mới (chỉ log khi có thay đổi)
-                old_spot = (worker.config.get('phase7_goto_command') or 
-                           worker.config.get('goto_command') or '—')
-                new_spot = (new_config.get('phase7_goto_command') or 
-                           new_config.get('goto_command') or '—')
-                
-                worker.config = new_config
-                
-                if old_spot != new_spot:
-                    logging.warning(
-                        f"[Resume] 🔄 Config ĐÃ ĐỔI cho {emu_id}: "
-                        f"{old_spot} → {new_spot}")
-                else:
-                    logging.info(
-                        f"[Resume] 🔄 Cập nhật config cho {emu_id} "
-                        f"(spot không đổi: {new_spot})")
-            except Exception as e:
-                logging.warning(f"[Resume] Lỗi cập nhật config: {e}")
-            
-            # ⭐ v25.8 (Option B): BƯỚC 2 — Clear train_spot
-            # → P2 cycle 1 sẽ chạy lại (12 bước) và dùng config MỚI
-            try:
-                clear_train_spot(emu_id=emu_id)
-                logging.info(
-                    f"[Resume] 🗑️ Clear train_spot → P2 sẽ đọc từ config mới")
-            except Exception:
-                pass
-            
             try:
                 hwnd = (self.ld_hwnd_cache.get(emu_id) or self.ld_saved_hwnds.get(emu_id))
                 if hwnd:
@@ -5035,7 +5408,6 @@ class MainWindow(QMainWindow):
             
             if btn:
                 btn.setText("II") 
-                # ⭐ FIX: Chỉ disable nếu không phải Tab Chính
                 if emu_id == self.main_emu_id:
                     btn.setEnabled(True)
                     btn.setStyleSheet("background-color: #F59E0B; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
@@ -5045,17 +5417,19 @@ class MainWindow(QMainWindow):
                     btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
                     btn.setToolTip("Chỉ Tab Chính mới được Pause")
             if sell_btn:
-                # ⭐ FIX: Không bật Sell ngay. Chờ chạy xong P1, P2 thì thread sẽ gửi signal để bật
                 sell_btn.setEnabled(False)
                 sell_btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
             
-            # ⭐ Cập nhật status báo hiệu đang chạy lại P1 → P2
-            self._set_status_for_emu(emu_id, "▶️ Resume: Đang chạy P1 → P2...", "#38BDF8")
+            # Status: phân biệt resync vs resume thường
+            if _needs_resync:
+                self._set_status_for_emu(emu_id, "▶️ Resume: Đang chạy P1 → P2...", "#38BDF8")
+            else:
+                self._set_status_for_emu(emu_id, "▶️ Tiếp tục countdown...", "#38BDF8")
 
     def _trigger_force_sell(self, emu_id):
         """
         Bấm nút 💰 SELL:
-        - Disable NGAY nút SELL + PAUSE (trước khi worker đếm 3-2-1)
+        - Đánh dấu đang bán → disable Pause + Sell
         - Nếu đang Pause → khôi phục overlay + mouse hook
         - Đổi status ngay → rồi mới trigger worker
         """
@@ -5063,6 +5437,16 @@ class MainWindow(QMainWindow):
         if not worker:
             return
 
+        # ⭐ v27.x: Chặn double-click khi đang bán đồ
+        if self.account_is_selling.get(emu_id, False):
+            self.append_log(
+                time.strftime("%H:%M:%S"), "WARNING",
+                f"⛔ Đang bán đồ rồi ({emu_id}) — bỏ qua")
+            return
+
+        # ⭐ v27.x: Đánh dấu acc đang bán đồ → Pause + Sell disable
+        self.account_is_selling[emu_id] = True
+        
         was_paused = worker.is_paused
 
         # ⭐ Disable NGAY nút SELL (tránh user bấm lại)
@@ -5247,6 +5631,9 @@ class MainWindow(QMainWindow):
                 del self.auto_workers[emulator_id]
                 # ⭐ Xóa thời gian chạy của acc này
                 self.account_start_times.pop(emulator_id, None)
+                # ⭐ v27.x: Xóa cờ selling và training khi acc dừng
+                self.account_is_selling.pop(emulator_id, None)
+                self.account_train_states.pop(emulator_id, None)
             except Exception:
                 pass
 
@@ -5283,6 +5670,65 @@ class MainWindow(QMainWindow):
         except Exception as e:
             logging.warning(f"[Dashboard] Lỗi reassign sau stop: {e}")
 
+        # ⭐ v27.x: Xử lý KẸT BÁN ĐỒ (watchdog P4 timeout 10 phút)
+        if reason == "p4_stuck":
+            self._set_status_for_emu(
+                emulator_id, "🚨 Kẹt bán — đã dừng", "#EF4444")
+
+            self.append_log(
+                time.strftime("%H:%M:%S"), "ERROR",
+                f"🚨 [{emulator_id}] KẸT BÁN ĐỒ > 10 PHÚT "
+                f"— TỰ ĐỘNG DỪNG ACC")
+
+            msg = QMessageBox(self)
+            msg.setIcon(QMessageBox.Critical)
+            msg.setWindowTitle("🚨 KẸT BÁN ĐỒ")
+            msg.setText(
+                f"TÀI KHOẢN [{emulator_id}] BỊ KẸT BÁN ĐỒ > 10 PHÚT!")
+            msg.setInformativeText(
+                f"Tool đã TỰ ĐỘNG DỪNG acc này để nhường lượt P4 "
+                f"cho acc khác.\n\n"
+                f"⚠️ Nguyên nhân có thể:\n"
+                f"  • Grid bán đồ không bao giờ rỗng (nhiễu ROI)\n"
+                f"  • OCR đọc vàng fail 3 lần liên tục\n"
+                f"  • ADB tap fail liên tục (LDPlayer lag/treo)\n"
+                f"  • Sell loop bị kẹt vô hạn\n"
+                f"  • LDPlayer bị đóng băng / không phản hồi\n\n"
+                f"✅ Việc cần làm:\n"
+                f"  1. Mở cửa sổ LDPlayer [{emulator_id}] để xem màn hình\n"
+                f"  2. Kiểm tra nhân vật đang ở đâu, có bị kẹt không\n"
+                f"  3. Restart LDPlayer nếu bị treo\n"
+                f"  4. Bấm ▶ trên tool để chạy lại acc này\n\n"
+                f"💡 Acc khác trong queue P4 vẫn chạy bình thường."
+            )
+            msg.setStandardButtons(QMessageBox.Ok)
+            msg.setWindowFlags(msg.windowFlags() | Qt.WindowStaysOnTopHint)
+            geo = self.geometry()
+            msg.move(geo.right() - 500,
+                     geo.top() + (geo.height() // 2) - 150)
+
+            # ⭐ FIX v27.x: Chuyển sang dạng Non-blocking (không chặn UI)
+            # Dùng show() thay vì exec_() để các acc khác vẫn chạy bình thường
+            msg.setModal(False)
+            msg.setAttribute(Qt.WA_DeleteOnClose)
+            self._is_popup_open = False  # Không khóa việc ẩn/hiện LDPlayer
+            
+            # Lưu reference để QMessageBox không bị Garbage Collector xóa mất
+            if not hasattr(self, '_stuck_popups'):
+                self._stuck_popups = []
+            self._stuck_popups.append(msg)
+            
+            # Tự động xóa khỏi bộ nhớ khi user bấm OK
+            msg.finished.connect(
+                lambda _, m=msg: self._stuck_popups.remove(m) 
+                if m in getattr(self, '_stuck_popups', []) else None)
+            
+            msg.show()
+            msg.raise_()
+            msg.activateWindow()
+
+            return  # Skip popup tổng kết vàng
+
         # ⭐ FIX CASE 2: Kiểm tra nếu dừng do Disconnect
         if reason == "disconnect":
             msg = QMessageBox(self)
@@ -5297,7 +5743,20 @@ class MainWindow(QMainWindow):
                 f"3. Bấm nút ▶ (Play) trên Tool để chạy lại."
             )
             msg.setStandardButtons(QMessageBox.Ok)
-            msg.exec_()
+            
+            # ⭐ FIX v27.x: Chuyển sang Non-blocking (không chặn UI)
+            msg.setModal(False)
+            msg.setAttribute(Qt.WA_DeleteOnClose)
+            if not hasattr(self, '_stuck_popups'):
+                self._stuck_popups = []
+            self._stuck_popups.append(msg)
+            msg.finished.connect(
+                lambda _, m=msg: self._stuck_popups.remove(m) 
+                if m in getattr(self, '_stuck_popups', []) else None)
+            msg.show()
+            msg.raise_()
+            msg.activateWindow()
+            
             return # Bỏ qua popup tổng kết vàng
 
         # ⭐ v23.52: Nếu đang stop-ALL → KHÔNG hiện popup riêng
@@ -5341,8 +5800,9 @@ class MainWindow(QMainWindow):
         self.game_panel.setStyleSheet(
             "background-color: #0a0a0f; "
             "border: 2px dashed #2c2e33;")
-        # ⭐ ÉP CỨNG: Game panel không bao giờ được nhỏ hơn 60% màn hình
-        self.game_panel.setMinimumWidth(900) 
+        # ⭐ Hạ minimum width xuống để QSplitter có thể ép đúng tỷ lệ 70/30
+        self.game_panel.setMinimumWidth(400) 
+        self.game_panel.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding) 
         game_layout = QVBoxLayout(self.game_panel)
         game_layout.setContentsMargins(0, 0, 0, 0)
         game_layout.setSpacing(0)
@@ -5359,6 +5819,8 @@ class MainWindow(QMainWindow):
 
         # ── VÙNG PHẢI: TOOL (1/4) ──
         self.tool_panel = QWidget()
+        self.tool_panel.setMinimumWidth(250) # ⭐ Ép Tool panel nhỏ lại
+        self.tool_panel.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         tool_layout_inner = QVBoxLayout(self.tool_panel)
         tool_layout_inner.setContentsMargins(2, 2, 2, 2)
         tool_layout_inner.setSpacing(4)
@@ -5380,10 +5842,9 @@ class MainWindow(QMainWindow):
         self._dashboard_splitter.addWidget(self.game_panel)
         self._dashboard_splitter.addWidget(self.tool_panel)
 
-        # Tỷ lệ Game : Tool = 80/20
-        self._dashboard_splitter.setStretchFactor(0, 4)
-        self._dashboard_splitter.setStretchFactor(1, 1)
-        self._dashboard_splitter.setSizes([4000, 1000])
+        # Tỷ lệ Game : Tool = 70/30
+        self._dashboard_splitter.setStretchFactor(0, 7)
+        self._dashboard_splitter.setStretchFactor(1, 3)
         self._dashboard_splitter.setChildrenCollapsible(False)
 
         # ── Nối signal splitterMoved để update vị trí LDPlayer khi user kéo ──
@@ -5399,11 +5860,16 @@ class MainWindow(QMainWindow):
                 return
             total_w = self._dashboard_splitter.width()
             if total_w > 0:
-                # Tỷ lệ Game 80% - Tool 20%
-                game_w = int(total_w * 0.80)
+                # ⭐ Tỷ lệ Game 60% - Tool 40%
+                game_w = int(total_w * 0.60)
                 tool_w = total_w - game_w
+                
+                # Gỡ bỏ giới hạn MaxWidth (tránh lỗi vùng đen bên phải)
+                self.game_panel.setMaximumWidth(16777215)
+                self.tool_panel.setMaximumWidth(16777215)
+                
                 self._dashboard_splitter.setSizes([game_w, tool_w])
-                logging.info(f"[Dashboard] Đã ép tỷ lệ màn hình: Game {game_w}px | Tool {tool_w}px")
+                logging.info(f"[Dashboard] Đã chia tỷ lệ: Game {game_w}px | Tool {tool_w}px")
         except Exception as e:
             logging.warning(f"[Dashboard] Lỗi ép tỷ lệ: {e}")
 
@@ -5631,6 +6097,15 @@ class MainWindow(QMainWindow):
             # để Tab mới lên Main lập tức mở khóa Pause/Sell, Tab cũ bị khóa lại
             self._refresh_table_buttons_for_auto()
 
+            # ⭐ Cập nhật lại HWND cho Sync nếu đang bật
+            if self.sync_enabled:
+                self.sync_main_hwnd = self.ld_hwnd_cache.get(self.main_emu_id) or self._get_ldplayer_hwnd(self.main_emu_id)
+                # Gỡ overlay của acc mới lên Main
+                self._hide_overlay(self.main_emu_id)
+                # Nếu acc cũ có chạy auto thì bật lại overlay
+                if old_main in self.auto_workers:
+                    self._show_overlay(old_main)
+
             # ⭐ FIX: Ép LDPlayer TOPMOST để không bị nền đen của Tool che khuất
             self._set_ld_topmost(True, force=True)
 
@@ -5774,9 +6249,19 @@ class MainWindow(QMainWindow):
     def create_character_table(self):
         box = QGroupBox("Thông Tin Nhân Vật & Giả Lập Đang Chạy (LDPlayer)")
         layout = QVBoxLayout(box)
-        layout.setContentsMargins(4, 4, 4, 4)   # ⭐ Giảm margin
+        layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(4)
-        self.table = QTableWidget(0, 10)
+        
+        # ⭐ SYNC TOOLBAR
+        sync_bar = QHBoxLayout()
+        self.sync_master_checkbox = QCheckBox("🖱️ Bật Đồng Bộ Thao Tác")
+        self.sync_master_checkbox.setStyleSheet("font-weight: bold; color: #F59E0B;")
+        self.sync_master_checkbox.stateChanged.connect(self._on_sync_master_changed)
+        sync_bar.addWidget(self.sync_master_checkbox)
+        sync_bar.addStretch()
+        layout.addLayout(sync_bar)
+
+        self.table = QTableWidget(0, 12) # ⭐ Tăng lên 12 cột
 
         # ⭐ v24.25: Max height khác nhau cho admin vs user
         if self.is_admin:
@@ -5789,21 +6274,28 @@ class MainWindow(QMainWindow):
             self.table.verticalHeader().setMinimumSectionSize(28)
         # ⭐ 10 cột — Thu gọn tên
         headers = [
-            "Tab Chính",    # 0 (Radio)
+            "Tab",          # 0 (Radio)
             "ID",           # 1
             "Tên",          # 2
             "Vàng",         # 3
-            "Mode",         # 4
+            "Trị liệu",     # 4 (Checkbox)
             "Chu kì",       # 5
-            "Mời đội",      # 6
+            "Tổ đội",       # 6 (Cột cũ - mời đội)
             "Status",       # 7
             "Action Train", # 8
             "Action",       # 9
+            "Sync",         # 10 (Checkbox Đồng bộ)
+            "Team"          # 11 (ComboBox Team 1/2)
         ]
         self.table.setHorizontalHeaderLabels(headers)
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        # ⭐ FIX: Dùng Interactive thay vì Stretch để bảng không ép khung Tool phình to
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.table.setColumnWidth(1, 50)
+        self.table.setColumnWidth(2, 80)
+        self.table.setColumnWidth(3, 70)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeToContents) # ⭐ Thêm dòng này để thu gọn cột Trị liệu
         self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(6, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(8, QHeaderView.ResizeToContents)
@@ -5824,77 +6316,40 @@ class MainWindow(QMainWindow):
         outer = QVBoxLayout(tab)
         outer.setSpacing(8)
 
-        input_box = QGroupBox("⚙️ Cấu hình chuỗi Auto (per-account)")
+        input_box = QGroupBox("⚙️ Cấu hình chuỗi Auto")
         grid = QGridLayout(input_box)
         grid.setHorizontalSpacing(14)
         grid.setVerticalSpacing(8)
 
-        # ⭐ v23.28: Row 0 — Combo chọn acc + Nút ▶/⏹ (chỉ cho mode "Đi đến")
-        grid.addWidget(QLabel("<b>🎮 Giả lập ID:</b>"), 0, 0)
+        # Row 0 — Mode (label tĩnh) + Giả lập ID
+        grid.addWidget(QLabel("<b>🎯 Mode:</b>"), 0, 0)
+        self.lbl_mode = QLabel("Tại bãi")
+        self.lbl_mode.setStyleSheet(
+            "color: #22C55E; font-weight: bold; font-size: 13px; "
+            "background-color: #14532D; padding: 6px 12px; "
+            "border-radius: 4px; border: 1px solid #22C55E;")
+        self.lbl_mode.setMaximumWidth(150)
+        grid.addWidget(self.lbl_mode, 0, 1)
+
+        grid.addWidget(QLabel("<b>🎮 Giả lập ID:</b>"), 0, 2)
         self.cb_config_emu = QComboBox()
-        self.cb_config_emu.setMinimumWidth(200)
+        self.cb_config_emu.setMinimumWidth(150)
         self.cb_config_emu.setToolTip(
-            "Chọn acc để cấu hình Map + Bãi riêng.\n"
-            "Mỗi acc có Map + Bãi riêng — tự lưu khi đổi.")
+            "Chọn acc để xem thông tin.\n"
+            "Trị liệu + Chu kỳ + Mời đội: chỉnh trực tiếp trong bảng ở trên.")
         self.cb_config_emu.currentTextChanged.connect(
             self._on_config_emu_changed)
-        grid.addWidget(self.cb_config_emu, 0, 1)
+        grid.addWidget(self.cb_config_emu, 0, 3)
 
-        # ⭐ v23.28: Nút ▶/⏹ ở vùng config — CHỈ dùng cho mode "Đi đến"
-        self.btn_config_toggle = QPushButton("▶ Đi đến bãi")
-        self.btn_config_toggle.setMinimumWidth(160)
-        self.btn_config_toggle.setFixedHeight(34)
-        self.btn_config_toggle.setToolTip(
-            "Nút này CHỈ dùng khi acc được chọn có chế độ 'Đi đến'.\n"
-            "Với chế độ 'Tại bãi' → vui lòng bấm ▶ ở bảng.")
-        self.btn_config_toggle.clicked.connect(self._on_config_toggle_clicked)
-        grid.addWidget(self.btn_config_toggle, 0, 3)
-
-        # Row 1 — Địa điểm train (Map + Bãi)
-        grid.addWidget(QLabel("<b>📍 Địa điểm Train — Map:</b>"), 1, 0)
-        self.cb_train_map = QComboBox()
-        self.cb_train_map.setMinimumWidth(200)
-        map_names = list(TRAIN_LOCATIONS.keys()) if TRAIN_LOCATIONS else ["(chưa có data)"]
-        self.cb_train_map.addItems(map_names)
-        if DEFAULT_TRAIN_MAP in map_names:
-            self.cb_train_map.setCurrentText(DEFAULT_TRAIN_MAP)
-        self.cb_train_map.currentTextChanged.connect(self._on_train_map_changed)
-        grid.addWidget(self.cb_train_map, 1, 1)
-
-        grid.addWidget(QLabel("<b>🎯 Bãi con:</b>"), 1, 2)
-        self.cb_train_spot = QComboBox()
-        self.cb_train_spot.setMinimumWidth(220)
-        self.cb_train_spot.currentTextChanged.connect(
-            self._on_train_spot_changed)
-        grid.addWidget(self.cb_train_spot, 1, 3)
-
-         # ⭐ v24.15: Row 2 — Preview @GOTO (CHỈ ADMIN THẤY)
-        if self.is_admin:
-            grid.addWidget(QLabel("<b>📋 Lệnh @GOTO:</b>"), 2, 0)
-            self.lbl_goto_preview = QLabel("— chưa chọn —")
-            self.lbl_goto_preview.setStyleSheet(
-                "color: #38BDF8; font-weight: bold; font-size: 13px; "
-                "background-color: #0F172A; padding: 6px 12px; "
-                "border-radius: 4px; border: 1px solid #1E40AF;")
-            self.lbl_goto_preview.setMaximumHeight(38)   # ⭐ Giới hạn chiều cao
-            grid.addWidget(self.lbl_goto_preview, 2, 1, 1, 3)
-        else:
-            # User thường: tạo label ẩn (không add vào layout)
-            self.lbl_goto_preview = QLabel("")
-            self.lbl_goto_preview.setVisible(False)
-
-        # Row 3 — Hint
+        # Row 1 — Hint
         lbl_hint = QLabel(
             "<span style='color:#94A3B8;'>"
-            "※ Map + Bãi riêng mỗi acc. Chế độ + Chu kỳ chỉnh trong bảng ở trên."
+            "※ Mode 'Tại bãi' — nhân vật đã ở bãi, chạy cày ngay. "
+            "Trị liệu + Chu kỳ + Mời đội chỉnh trong bảng ở trên."
             "</span>")
-        grid.addWidget(lbl_hint, 3, 0, 1, 4)
+        grid.addWidget(lbl_hint, 1, 0, 1, 4)
 
         outer.addWidget(input_box)
-
-        # Load spot cho map default + preview
-        self._on_train_map_changed(self.cb_train_map.currentText())
-        self._update_goto_preview()
 
         # ═══════════════════════════════════════════════════════════
         # ⭐ v25.9: USER LOG BOX — Hiển thị cho CẢ ADMIN và USER
@@ -6235,21 +6690,7 @@ class MainWindow(QMainWindow):
         browse_button = QPushButton("📂 Duyệt File...")
         browse_button.clicked.connect(self.browse_adb_path)
         adb_button_bar.addWidget(browse_button)
-        auto_find_button = QPushButton("🔍 Tự Quét ADB")
-        auto_find_button.clicked.connect(self.auto_detect_adb)
-        adb_button_bar.addWidget(auto_find_button)
-        test_adb_button = QPushButton("⚡ Kiểm Tra Kết Nối")
-        test_adb_button.setStyleSheet(
-            "background-color: #0284C7; color: white; "
-            "font-weight: bold; padding: 5px 12px;")
-        test_adb_button.clicked.connect(self.test_adb_conn)
-        adb_button_bar.addWidget(test_adb_button)
-        connect_port_button = QPushButton("🔗 Kết Nối (127.0.0.1:5555)")
-        connect_port_button.setStyleSheet(
-            "background-color: #059669; color: white; "
-            "font-weight: bold; padding: 5px 12px;")
-        connect_port_button.clicked.connect(self.connect_ld_manual)
-        adb_button_bar.addWidget(connect_port_button)
+        adb_button_bar.addStretch() # Đẩy nút sang trái
         adb_grid_layout.addLayout(adb_button_bar, 0, 2)
         layout.addWidget(adb_group_box)
 
@@ -6317,6 +6758,29 @@ class MainWindow(QMainWindow):
         # ⭐ v24.7: User thường không thấy log → skip để tiết kiệm CPU
         if not getattr(self, 'is_admin', True):
             return
+        # ⭐ v26.x: Lọc bớt log acc phụ khi >= 10 acc — chống đơ UI
+        # Luật: >= 10 acc → chỉ giữ ERROR/WARNING của mọi acc + mọi log của Main
+        try:
+            n_acc = len(self.auto_workers)
+            if n_acc >= 10:
+                # Chỉ giữ ERROR/WARNING của acc phụ
+                if level not in ("ERROR", "WARNING", "CRITICAL"):
+                    # Check xem message có chứa emu_id của acc phụ không
+                    is_main_log = False
+                    has_emu_id = False
+                    main_eid = self.main_emu_id or ""
+                    for eid in self.auto_workers.keys():
+                        if eid and eid in message:
+                            has_emu_id = True
+                            if main_eid and eid == main_eid:
+                                is_main_log = True
+                            break
+                    # Log acc phụ (có emu_id nhưng không phải main) → skip
+                    if has_emu_id and not is_main_log:
+                        return
+        except Exception:
+            pass
+
         color = "#00FF66"
         if level == "WARNING": color = "#FFC107"
         elif level == "ERROR": color = "#FF5252"
@@ -6437,7 +6901,7 @@ class MainWindow(QMainWindow):
         self.table.setRowCount(0)
         self.table_play_buttons.clear()
         self.table_stop_buttons.clear()
-        self.table_mode_combos.clear()
+        self.table_healing_checkboxes.clear()
         self.table_eye_buttons.clear()
         self.table_team_invite_checkboxes.clear()
         
@@ -6490,10 +6954,13 @@ class MainWindow(QMainWindow):
                 expected_idx = self._get_emu_index_from_id(dev_id)
                 for tl, br, w, h, hwnd in all_ld_windows:
                     title = win32gui.GetWindowText(hwnd).strip().lower()
-                    if expected_idx == 0 and (title == "ldplayer" or title.startswith("ldplayer ") or title.startswith("ldplayer-")):
-                        self.ld_hwnd_cache[dev_id] = hwnd
-                    elif expected_idx > 0 and (f"ldplayer-{expected_idx}" in title or f"ldplayer {expected_idx}" in title):
-                        self.ld_hwnd_cache[dev_id] = hwnd
+                    # ⭐ v27.x: Tìm HWND bằng Regex (Hỗ trợ tiêu đề có chữ "Thần Long")
+                    import re
+                    m = re.search(r'ldplayer[-_ ]?(\d*)', title)
+                    if m:
+                        actual_idx = int(m.group(1)) if m.group(1) else 0
+                        if actual_idx == expected_idx:
+                            self.ld_hwnd_cache[dev_id] = hwnd
             logging.info(f"[Refresh] Đã cache HWND cho các acc: {list(self.ld_hwnd_cache.keys())}")
         except Exception as e:
             logging.warning(f"[Refresh] Lỗi cache HWND: {e}")
@@ -6594,20 +7061,24 @@ class MainWindow(QMainWindow):
                 earned_item.setForeground(QColor("#94A3B8"))
             self.table.setItem(row_index, 3, earned_item)
 
-            # ⭐ Cột 4: ComboBox chế độ
-            mode_combo = QComboBox()
-            mode_combo.addItems(["Tại bãi", "Đi đến"])
-            saved_mode = self.account_modes.get(device_id, "stay")
-            mode_combo.setCurrentIndex(0 if saved_mode == "stay" else 1)
-            mode_combo.setToolTip(
-                "Tại bãi  → nhân vật đã ở bãi, chạy cày ngay\n"
-                "Đi đến   → nhân vật ở thành, tự di chuyển đến bãi (Phase 7)")
-            mode_combo.currentIndexChanged.connect(
-                lambda idx, dev=device_id: self._on_mode_changed(dev, idx))
-            if is_running:
-                mode_combo.setEnabled(False)
-            self.table.setCellWidget(row_index, 4, mode_combo)   # 4 → 5
-            self.table_mode_combos[device_id] = mode_combo
+            # ⭐ Cột 4: Checkbox Trị liệu (thay cho ComboBox chế độ)
+            healing_widget = QWidget()
+            healing_layout = QHBoxLayout(healing_widget)
+            healing_layout.setContentsMargins(0, 0, 0, 0)
+            healing_layout.setSpacing(0)
+            healing_layout.setAlignment(Qt.AlignCenter)
+
+            healing_checkbox = QCheckBox()
+            healing_checkbox.setToolTip(
+                "✅ Tick → Acc ghé NPC Trị Liệu trước khi về bãi train\n"
+                "❌ Bỏ tick → Chạy thẳng về bãi train, không ghé Trị Liệu")
+            saved_healing = self.account_healing_states.get(device_id, True)
+            healing_checkbox.setChecked(bool(saved_healing))
+            healing_checkbox.stateChanged.connect(
+                lambda state, dev=device_id: self._on_healing_checkbox_changed(dev, state))
+            healing_layout.addWidget(healing_checkbox)
+            self.table.setCellWidget(row_index, 4, healing_widget)
+            self.table_healing_checkboxes[device_id] = healing_checkbox
 
             # ⭐ v23.19 Cột 5: SpinBox chu kỳ (per-acc)
             cycle_spin = QSpinBox()
@@ -6752,16 +7223,41 @@ class MainWindow(QMainWindow):
                     self._stop_auto_worker(captured_dev))
             action_layout.addWidget(stop_btn)
 
-            # ⭐ ĐÃ XÓA NÚT ẨN/HIỆN LDPLAYER (EYE BTN)
-
             action_layout.addStretch()
             self.table.setCellWidget(row_index, 9, action_widget)
             self.table_play_buttons[device_id] = play_btn
             self.table_stop_buttons[device_id] = stop_btn
+
+            # ⭐ CỘT 10: SYNC CHECKBOX
+            sync_widget = QWidget()
+            sync_layout = QHBoxLayout(sync_widget)
+            sync_layout.setContentsMargins(0, 0, 0, 0)
+            sync_layout.setAlignment(Qt.AlignCenter)
+            
+            sync_cb = QCheckBox()
+            sync_cb.setProperty("emu_id", device_id)
+            sync_cb.stateChanged.connect(self._on_sync_checkbox_changed)
+            sync_layout.addWidget(sync_cb)
+            self.table.setCellWidget(row_index, 10, sync_widget)
+            self.table_sync_checkboxes[device_id] = sync_cb
+
+            # ⭐ CỘT 11: TEAM COMBOBOX
+            team_combo = QComboBox()
+            team_combo.addItems(["Team 1", "Team 2"])
+            team_combo.setStyleSheet("background-color: #141517; color: #fff; border: 1px solid #373a40; padding: 2px;")
+            self.table.setCellWidget(row_index, 11, team_combo)
+            self.table_team_combos[device_id] = team_combo
+
             row_index += 1
 
         self.append_log(timestamp, "INFO",
             f"Đã kết nối {len(filtered_device_ids)} thiết bị LDPlayer qua ADB.")
+
+        # ⭐ Ẩn cột Team nếu số lượng acc <= 6
+        if len(filtered_device_ids) <= 6:
+            self.table.setColumnHidden(11, True)
+        else:
+            self.table.setColumnHidden(11, False)
 
         # ⭐ v24.69: User bấm "Quét LDPlayer / ADB" → RESET cache tên
         # → Stop hết CharInfoThread cũ → tạo mới → đọc lại tên
@@ -6959,64 +7455,17 @@ class MainWindow(QMainWindow):
             cycle_min = DEFAULT_CYCLE_MINUTES
         cycle_min = int(cycle_min)
 
-        # ⭐ v23.38: P2 LUÔN dùng hard-code @GOTO_2_218_199 (cả 2 mode)
+        # ⭐ v23.38: P2 LUÔN dùng hard-code @GOTO_2_218_199
         goto_cmd = '@GOTO_2_218_199'
-
-        # ⭐ v23.38: Biến riêng cho Phase 7 (chỉ mode "Đi đến")
-        # - Mode "Đi đến": build từ UI (combo Map+Bãi hoặc account_spots)
-        # - Mode "Tại bãi": = None (không có P7)
-        phase7_goto_cmd = None
-
-        train_map = DEFAULT_TRAIN_MAP
-        train_spot = ""
-
-        if use_train_ui:
-            # ⭐ Mode "Đi đến": build @GOTO RIÊNG cho Phase 7 từ UI
-            short_id = emu_id
-            if emu_id:
-                if emu_id.startswith("emulator-"):
-                    short_id = emu_id.replace("emulator-", "", 1)
-                elif ":" in emu_id:
-                    short_id = emu_id.rsplit(":", 1)[-1]
-
-            saved = None
-            if short_id:
-                saved = self.account_spots.get(short_id)
-            if not saved and emu_id:
-                saved = self.account_spots.get(emu_id)
-
-            if saved:
-                map_name, spot_name = saved
-                cmd_from_saved = self._build_goto_from_map_spot(
-                    map_name, spot_name)
-                if cmd_from_saved:
-                    phase7_goto_cmd = cmd_from_saved
-                    train_map = map_name
-                    train_spot = spot_name
-
-            # Fallback: build từ combo hiện tại
-            if not phase7_goto_cmd:
-                cmd_from_combo = self._build_goto_from_train_ui()
-                if cmd_from_combo:
-                    phase7_goto_cmd = cmd_from_combo
-                    train_map = (self.cb_train_map.currentText()
-                                 if hasattr(self, 'cb_train_map')
-                                 else DEFAULT_TRAIN_MAP)
-                    train_spot = (self.cb_train_spot.currentText()
-                                  if hasattr(self, 'cb_train_spot') else "")
-                else:
-                    # Fallback cuối: dùng luôn @GOTO_2_218_199
-                    phase7_goto_cmd = '@GOTO_2_218_199'
 
         return {
             'adb_path': adb_path,
             'map_id': 'daily',
-            'goto_command': goto_cmd,                  # ⭐ P2 dùng (hard-code)
-            'phase7_goto_command': phase7_goto_cmd,    # ⭐ P7 dùng (từ UI)
+            'goto_command': goto_cmd,
             'goto_sell_command': '@GOTO_2_160_160',
             'cycle_minutes': cycle_min,
-            'train_map_name': train_map,
-            'train_spot_name': train_spot,
+            'train_map_name': DEFAULT_TRAIN_MAP,
+            'train_spot_name': "",
             'sell_slot_delay': 5.0,
             'sell_slot_count': 12,
             'return_interval_min': cycle_min,
@@ -7028,7 +7477,8 @@ class MainWindow(QMainWindow):
             'disable_tap_move': True,
             'disable_double_tap': True,
             'auto_tool': True,
-            'auto_invite_team': False,   # ⭐ MỚI: default = không mời đội
+            'auto_invite_team': False,
+            'auto_healing': self.account_healing_states.get(emu_id, True),
         }
 
     def test_adb_conn(self):
@@ -7564,17 +8014,57 @@ class MainWindow(QMainWindow):
             QApplication.quit()
 
     # ==================================================================
-    # ⭐ Chặn Double-click thanh tiêu đề (Title Bar) để không bị thu nhỏ
+    # ⭐ Vô hiệu hóa nút Phóng to / Thu nhỏ
+    # ==================================================================
+    def _disable_max_min_buttons(self):
+        try:
+            import win32gui, win32con
+            hwnd = int(self.winId())
+            style = win32gui.GetWindowLong(hwnd, win32con.GWL_STYLE)
+            
+            # CHỈ gỡ bỏ thuộc tính Maximize. Giữ nguyên Minimize.
+            style &= ~win32con.WS_MAXIMIZEBOX
+            
+            win32gui.SetWindowLong(hwnd, win32con.GWL_STYLE, style)
+            
+            # Ép Windows vẽ lại thanh tiêu đề để nút Maximize bị mờ đi
+            win32gui.SetWindowPos(hwnd, 0, 0, 0, 0, 0,
+                                  win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | 
+                                  win32con.SWP_NOZORDER | win32con.SWP_FRAMECHANGED)
+            logging.info("[MainWindow] Đã vô hiệu hóa nút Maximize, giữ nguyên Minimize")
+        except Exception as e:
+            logging.warning(f"[MainWindow] Lỗi chặn nút Maximize: {e}")
+
+    # ==================================================================
+    # ⭐ Tự động cập nhật lại tỷ lệ khi thay đổi kích thước cửa sổ
+    # ==================================================================
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, '_dashboard_splitter'):
+            QTimer.singleShot(10, self._apply_splitter_ratio)
+
+    # ==================================================================
+    # ⭐ Chặn Double-click & Chặn nhấn giữ kéo thanh tiêu đề (Title Bar)
     # ==================================================================
     def nativeEvent(self, eventType, message):
         if eventType in (b"windows_generic_MSG", b"windows_dispatcher_MSG"):
             import ctypes
             from ctypes import wintypes
-            
             msg = ctypes.cast(int(message), ctypes.POINTER(wintypes.MSG)).contents
-            # Chỉ chặn double-click thanh tiêu đề
+            
+            # 1. Chặn double-click thanh tiêu đề (WM_NCLBUTTONDBLCLK)
             if msg.message == 0x00A3:
                 return True, 0
+                
+            # 2. Chặn nhấn giữ chuột trái vào thanh tiêu đề (WM_NCLBUTTONDOWN)
+            if msg.message == 0x00A1:
+                if msg.wParam == 2: # HTCAPTION (Vùng thanh tiêu đề)
+                    return True, 0
+                    
+            # 3. Chặn lệnh di chuyển cửa sổ (WM_SYSCOMMAND -> SC_MOVE)
+            if msg.message == 0x0112:
+                if (msg.wParam & 0xFFF0) == 0xF010: # SC_MOVE (Di chuyển)
+                    return True, 0
                 
         return super().nativeEvent(eventType, message)
 
@@ -7597,6 +8087,12 @@ class MainWindow(QMainWindow):
     def changeEvent(self, event):
         try:
             if event.type() == QEvent.WindowStateChange:
+                # ⭐ Nếu bị Right-click Taskbar chọn "Restore" (về dạng cửa sổ nhỏ)
+                # hoặc kéo thả -> Ép nó trở lại Maximized ngay lập tức
+                if not self.isMinimized() and not self.isMaximized():
+                    self.showMaximized()
+                    return
+
                 if getattr(self, '_is_handling_event', False):
                     return super().changeEvent(event)
                 
@@ -7781,6 +8277,180 @@ class MainWindow(QMainWindow):
             pass
 
         super().closeEvent(event)
+
+    # ==================================================================
+    # ⭐ TÍNH NĂNG ĐỒNG BỘ THAO TÁC (SYNC INPUT)
+    # ==================================================================
+    def _on_sync_master_changed(self, state):
+        self.sync_enabled = (state == Qt.Checked)
+        
+        # Cập nhật lại HWND của Tab Chính
+        if self.sync_enabled:
+            self.sync_main_hwnd = self.ld_hwnd_cache.get(self.main_emu_id) or self._get_ldplayer_hwnd(self.main_emu_id)
+            if not self.sync_main_hwnd:
+                self.append_log(time.strftime("%H:%M:%S"), "WARNING", "⚠️ Chưa chọn Tab Chính hoặc không tìm thấy HWND để đồng bộ!")
+                self.sync_master_checkbox.setChecked(False)
+                return
+                
+            self.append_log(time.strftime("%H:%M:%S"), "ACTION", f"🖱️ Đã BẬT Đồng Bộ. Tab Chính: {self.main_emu_id}")
+            # Gỡ overlay Tab Chính (nếu có)
+            self._hide_overlay(self.main_emu_id)
+            
+            # ⭐ FIX: Khởi động Mouse Hook nếu chưa chạy
+            self._start_mouse_hook()
+        else:
+            self.sync_main_hwnd = None
+            self.append_log(time.strftime("%H:%M:%S"), "INFO", "🖱️ Đã TẮT Đồng Bộ")
+            # Nếu Tab Chính đang auto thì hiện lại overlay
+            if self.main_emu_id in self.auto_workers:
+                self._show_overlay(self.main_emu_id)
+
+        self._refresh_table_buttons_for_auto()
+
+    def _on_sync_checkbox_changed(self, state):
+        cb = self.sender()
+        if not cb: return
+        emu_id = cb.property("emu_id")
+        if state == Qt.Checked:
+            # Nếu acc này đang auto -> cấm tích
+            if emu_id in self.auto_workers:
+                cb.setChecked(False)
+                self.append_log(time.strftime("%H:%M:%S"), "WARNING", f"⛔ Không thể Sync acc {emu_id} vì đang chạy Auto!")
+                return
+        self._refresh_table_buttons_for_auto()
+
+    def _on_sync_click(self, rel_x, rel_y, client_w, client_h):
+        if not self.sync_enabled or not client_w or not client_h:
+            return
+            
+        # Rate limit 5 clicks / 1s (0.2s)
+        now = time.time()
+        if now - self.sync_last_click_time < 0.2:
+            return
+        self.sync_last_click_time = now
+
+        # Đổi tọa độ sang chuẩn 1280x720 (ADB)
+        tap_x = int(rel_x * 1280 / client_w)
+        tap_y = int(rel_y * 720 / client_h)
+        
+        # Lấy danh sách acc đang sync
+        sync_accs = []
+        for emu_id, cb in self.table_sync_checkboxes.items():
+            if cb.isChecked() and emu_id != self.main_emu_id:
+                sync_accs.append(emu_id)
+
+        if not sync_accs:
+            return # Không có acc nào được tích Sync
+
+        # Log để kiểm tra xem Tool có nhận được tín hiệu click không
+        logging.info(f"[Sync] 🖱️ Click ({tap_x}, {tap_y}) → Gửi tới {len(sync_accs)} acc")
+        
+        # Xếp hàng gửi lệnh ADB với delay 0.2s mỗi acc
+        for i, emu_id in enumerate(sync_accs):
+            delay_ms = int((i + 1) * 200) # 200ms, 400ms, 600ms...
+            QTimer.singleShot(delay_ms, lambda eid=emu_id, x=tap_x, y=tap_y: self.adb.tap_720p(eid, x, y))
+
+    def _refresh_table_buttons_for_auto(self, active_emulator_id=None):
+        running_ids = set(self.auto_workers.keys())
+
+        for emu_id, btn in self.table_play_buttons.items():
+            try:
+                if emu_id in running_ids:
+                    btn.setEnabled(False)
+                    btn.setStyleSheet(self.PLAY_DISABLED_STYLE)
+                else:
+                    # Nếu bật sync và acc này đang tích Sync -> Khóa Play
+                    is_sync = self.table_sync_checkboxes.get(emu_id, QCheckBox()).isChecked()
+                    if self.sync_enabled and (is_sync or emu_id == self.main_emu_id):
+                        btn.setEnabled(False)
+                        btn.setStyleSheet(self.PLAY_DISABLED_STYLE)
+                    else:
+                        btn.setEnabled(True)
+                        btn.setStyleSheet(self.PLAY_ENABLED_STYLE)
+            except Exception:
+                pass
+        
+        # Đồng bộ checkbox: Acc nào đang Auto thì Disable Sync
+        for emu_id, cb in self.table_sync_checkboxes.items():
+            if emu_id in running_ids:
+                cb.setChecked(False)
+                cb.setEnabled(False)
+            else:
+                cb.setEnabled(True)
+                
+            # Acc Main thì luôn Disable Sync (vì nó là nguồn phát)
+            if emu_id == self.main_emu_id:
+                cb.setChecked(False)
+                cb.setEnabled(False)
+
+        # Đồng bộ Radio
+        self._sync_radio_buttons()
+
+        for emu_id, btn in self.table_stop_buttons.items():
+            try:
+                if emu_id in running_ids:
+                    btn.setEnabled(True)
+                    btn.setStyleSheet(self.STOP_ENABLED_STYLE)
+                else:
+                    btn.setEnabled(False)
+                    btn.setStyleSheet(self.STOP_DISABLED_STYLE)
+            except Exception:
+                pass
+
+        # (Giữ nguyên phần còn lại của hàm _refresh_table_buttons_for_auto)
+        for emu_id, btn in self.table_pause_buttons.items():
+            try:
+                is_main = (emu_id == self.main_emu_id)
+                is_running = (emu_id in running_ids)
+                is_selling = self.account_is_selling.get(emu_id, False)
+                is_training = self.account_train_states.get(emu_id, False)
+                worker = self.auto_workers.get(emu_id)
+                is_paused = worker.is_paused if worker else False
+
+                if is_running and is_main and not is_selling and is_training:
+                    btn.setEnabled(True)
+                    if is_paused:
+                        btn.setText("▶")
+                        btn.setStyleSheet(self.PLAY_ENABLED_STYLE + " padding: 0px; text-align: center;")
+                    else:
+                        btn.setText("II")
+                        btn.setStyleSheet("background-color: #F59E0B; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
+                else:
+                    btn.setEnabled(False)
+                    btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
+            except Exception:
+                pass
+
+        for emu_id, btn in self.table_sell_buttons.items():
+            try:
+                is_main = (emu_id == self.main_emu_id)
+                is_running = (emu_id in running_ids)
+                is_selling = self.account_is_selling.get(emu_id, False)
+                is_training = self.account_train_states.get(emu_id, False)
+                worker = self.auto_workers.get(emu_id)
+                is_paused = worker.is_paused if worker else False
+                
+                if is_running and is_main and not is_paused and not is_selling and is_training:
+                    btn.setEnabled(True)
+                    btn.setStyleSheet("background-color: #EF4444; color: white; border-radius: 4px; font-weight: bold; font-size: 14px; padding: 0px; text-align: center;")
+                else:
+                    btn.setEnabled(False)
+                    btn.setStyleSheet(self.DISABLED_BTN_STYLE + " padding: 0px; text-align: center;")
+            except Exception:
+                pass
+
+        for emu_id, spin in self.table_cycle_spins.items():
+            try:
+                is_main = (emu_id == self.main_emu_id)
+                is_running = (emu_id in running_ids)
+                if is_main and not is_running:
+                    spin.setEnabled(True)
+                else:
+                    spin.setEnabled(False)
+            except Exception:
+                pass
+
+        QApplication.processEvents()
 
     def apply_dark_theme(self):
         self.setStyleSheet("""

@@ -77,6 +77,107 @@ _stop_lock = _threading.Lock()
 _thread_local = _threading.local()
 _clipboard_lock = _threading.Lock() # ⭐ THÊM: Khóa chống tranh chấp Clipboard
 
+# ⭐ v26.x: Semaphore chống đốt CPU khi 12 acc OCR đồng thời
+# Tối đa 2 luồng OCR chạy song song — tránh nghẽn CPU
+_OCR_SEMAPHORE = _threading.Semaphore(2)
+
+# ============================================================
+# ⭐ NEW: P6 DETECTED FLAG — Scanner báo hiệu popup P6 đã hiện
+# Main thread sẽ đọc flag này để biết có cần chạy P6 không
+# → Chuyển P6 từ Scanner thread sang main thread (tuần tự)
+# ============================================================
+_p6_detected_flags = {}   # {emu_id: bool}
+_p6_detected_lock = _threading.Lock()
+
+def set_p6_detected(emu_id=None):
+    if emu_id is None: emu_id = get_current_emu()
+    with _p6_detected_lock:
+        if emu_id: _p6_detected_flags[emu_id] = True
+
+def is_p6_detected(emu_id=None) -> bool:
+    if emu_id is None: emu_id = get_current_emu()
+    if emu_id is None: return False
+    return _p6_detected_flags.get(emu_id, False)
+
+def clear_p6_detected(emu_id=None):
+    with _p6_detected_lock:
+        if emu_id is None: emu_id = get_current_emu()
+        if emu_id: _p6_detected_flags[emu_id] = False
+
+# ============================================================
+# ⭐ v27.x: P4 TURN LOCK — chỉ 1 acc vào P3→P4 tại 1 thời điểm
+# Mục đích: chống bug "ăn theo" khi 2+ acc cùng bán đồ
+# ============================================================
+_p4_lock = _threading.Lock()
+_p4_serving_emu = None       # emu_id đang giữ lock, None = trống
+_p4_queue = []               # Danh sách emu_id chờ (FIFO)
+_p4_last_activity = 0        # timestamp lần cuối lock được giữ
+_P4_LOCK_TIMEOUT = 600.0     # 10 phút — force release nếu kẹt
+
+
+def acquire_p4_turn(emu_id, is_stop_fn=None):
+    """Chờ đến lượt vào P3→P4. Trả True = được cấp, False = user stop.
+    Khi timeout 10 phút → STOP acc kẹt + release lock cho acc kế tiếp.
+    """
+    global _p4_serving_emu, _p4_last_activity
+    
+    with _p4_lock:
+        if emu_id not in _p4_queue:
+            _p4_queue.append(emu_id)
+        _p4_last_activity = time.time()
+    
+    logging.info(f"[P4Lock] {emu_id} xin vào lượt bán")
+    
+    while True:
+        if is_stop_fn and is_stop_fn():
+            with _p4_lock:
+                if emu_id in _p4_queue:
+                    _p4_queue.remove(emu_id)
+            logging.info(f"[P4Lock] {emu_id} bị stop khi chờ — rời queue")
+            return False
+        
+        stuck_emu = None
+        with _p4_lock:
+            # Timeout deadlock
+            if (_p4_serving_emu is not None
+                    and (time.time() - _p4_last_activity) > _P4_LOCK_TIMEOUT):
+                stuck_emu = _p4_serving_emu
+                logging.error(
+                    f"[P4Lock] 🚨 {stuck_emu} kẹt > "
+                    f"{_P4_LOCK_TIMEOUT:.0f}s → FORCE STOP + RELEASE")
+                _p4_serving_emu = None
+                _p4_last_activity = time.time()
+            
+            # Đến lượt?
+            if _p4_serving_emu is None and _p4_queue and _p4_queue[0] == emu_id:
+                _p4_serving_emu = emu_id
+                _p4_queue.pop(0)
+                _p4_last_activity = time.time()
+                logging.info(
+                    f"[P4Lock] ✅ {emu_id} được cấp lượt "
+                    f"(queue còn {len(_p4_queue)})")
+                return True
+        
+        if stuck_emu:
+            try:
+                set_global_stop(True, stuck_emu)
+            except Exception:
+                pass
+        
+        time.sleep(0.5)
+
+
+def release_p4_turn(emu_id):
+    """Giải phóng lock khi bán xong hoặc bị stop."""
+    global _p4_serving_emu, _p4_last_activity
+    with _p4_lock:
+        if _p4_serving_emu == emu_id:
+            _p4_serving_emu = None
+            _p4_last_activity = time.time()
+            logging.info(f"[P4Lock] 🔓 {emu_id} bán xong — nhả lock")
+        if emu_id in _p4_queue:
+            _p4_queue.remove(emu_id)
+
 
 def set_current_emu(emu_id):
     """Gọi ở đầu mỗi worker thread để set ngữ cảnh emulator."""
@@ -436,7 +537,7 @@ PHASE_4_SHORT_STEPS = (
 COORD_PHASE_4_OPEN_SELL_BTN_720 = (790, 155)
 PHASE_4_OPEN_SELL_DELAY = 4.0    # ⭐ v24.22: 2.0 → 4.0 (panel tiền cần thời gian render)
 COORD_PHASE_4_SELL_LOOP_CLICK_720 = (700, 199)
-PHASE_4_SELL_LOOP_INTERVAL = 1.25
+PHASE_4_SELL_LOOP_INTERVAL = 1.0
 PHASE_4_SELL_LOOP_MAX_WAIT = 300
 ROI_EQUIPMENT_GRID_720 = (680, 195, 1090, 550)
 EMPTY_GRID_STD_THRESHOLD = 25.0
@@ -564,7 +665,7 @@ PHASE_4_BRANCH_FINAL_STEPS = {
 }
 POST_ARRIVAL_STEPS = ((1078, 119, 0.5), (901, 115, 0.0))
 COORD_PHASE_4_AFTER_ARRIVAL_STEP1_720 = (858, 677)
-PHASE_4_AFTER_ARRIVAL_DELAY1 = 10.0
+PHASE_4_AFTER_ARRIVAL_DELAY1 = 5.0
 COORD_PHASE_4_AFTER_ARRIVAL_STEP2_720 = (638, 695)
 PHASE_4_AFTER_ARRIVAL_DELAY2 = 15.0
 P4_YELLOW_MIN_RATIO = 0.025
@@ -1016,13 +1117,17 @@ class TeamManager:
     # CORE
     # ================================================================
     def _target_devices(self, emulator_id=None):
+        """⭐ v27.x: BẮT BUỘC phải có emulator_id — KHÔNG fallback tap all.
+        Tránh bug "tap all 12 acc" nếu ai quên pass emu_id.
+        Cũng bỏ get_devices() để giảm adb.exe spawn.
+        """
         if not self.adb_ctrl:
             return []
-        device_ids = self.adb_ctrl.get_devices()
-        targets = [emulator_id] if emulator_id else device_ids
-        if not targets and device_ids:
-            targets = device_ids
-        return [d for d in targets if d]
+        if not emulator_id:
+            logging.warning(
+                "[_target_devices] emulator_id=None — không tap (safety)")
+            return []
+        return [emulator_id]
 
     def _tap_at_720p(self, cx, cy, client_mode='LDPLAYER',
                      emulator_id=None, hold_duration=0.06,
@@ -1101,11 +1206,18 @@ class TeamManager:
                 return
             if is_hijacked():
                 return
+                
+            # ⭐ FIX: Xử lý tạm dừng (bù thời gian)
             if event_pump is not None:
                 try:
-                    event_pump()
+                    is_paused = event_pump()
+                    if is_paused is True:
+                        time.sleep(0.5)
+                        end_time += 0.5
+                        continue
                 except Exception:
                     pass
+                    
             rem = end_time - time.time()
             if rem <= 0:
                 break
@@ -1248,86 +1360,76 @@ class TeamManager:
             logging.debug(f"[ADB] Ctrl+{keycode} lỗi: {e}")
             return False
 
-    def select_all_and_copy(self, emu_id, wait_after=0.4):
+    def select_all_and_copy(self, emu_id, wait_after=1.0):
         """
         Ctrl+A → Ctrl+C → đọc host clipboard.
         LDPlayer phải bật "Shared Clipboard" trong Settings.
         Trả về text đọc được hoặc None nếu fail.
+
+        ⭐ FIX v28.x: Dùng acquire(timeout=30) thay vì with lock
+        → 1 acc lag không làm treo 11 acc còn lại.
         """
-        # ⭐ FIX: Khóa để các acc không giẫm đạp lên nhau khi dùng Clipboard
-        with _clipboard_lock:
+        if not _clipboard_lock.acquire(timeout=30.0):
+            logging.error(
+                f"[Clipboard] ⏱️ {emu_id} chờ lock > 30s "
+                f"(acc khác đang treo?) — bỏ qua")
+            return None
+        try:
             KEYCODE_A = 29
             KEYCODE_C = 31
-            
+
+            # 1. Chỉ clear HOST clipboard (không đụng Android)
+            # → Nếu Ctrl+C fail, host vẫn rỗng → verify fail chính xác
             try:
                 import pyperclip
-                # 1. Xóa trắng Clipboard hiện tại để tránh đọc nhầm dữ liệu cũ
                 pyperclip.copy("")
             except Exception:
                 pass
-            
-            # 2. Gửi lệnh copy
+
+            # 2. Ctrl+A chọn text ô chat (đã có @GOTO từ auto-fill)
             if not self._adb_send_ctrl_combo(emu_id, KEYCODE_A):
                 return None
             time.sleep(0.15)
+
+            # 3. Ctrl+C copy ô chat → clipboard Android → sync host
             if not self._adb_send_ctrl_combo(emu_id, KEYCODE_C):
                 return None
-            
-            # 3. Chờ LDPlayer đồng bộ (tăng thời gian chờ lên một chút cho an toàn)
-            time.sleep(wait_after + 0.2)
-            
-            # 4. Đọc kết quả
+
+            # 4. Chờ LDPlayer sync Android → Host
+            # ⭐ Giãn delay khi nhiều acc (≥8) — tránh false fail do sync chậm
             try:
-                text = pyperclip.paste()
-                if text:
-                    return str(text).strip()
-            except ImportError:
-                logging.warning(
-                    "[Clipboard] pyperclip chưa cài — pip install pyperclip")
-            except Exception as e:
-                logging.debug(f"[Clipboard] Lỗi đọc: {e}")
-            return None
+                _n_acc = 1
+                from team_manager import get_current_emu
+                # Đọc n_acc từ config nếu có
+                _n_acc = getattr(self, '_running_acc_count', 1) or 1
+            except Exception:
+                _n_acc = 1
+            _sync_extra = 0.2 if _n_acc <= 5 else (0.4 if _n_acc <= 7 else 0.6)
+            time.sleep(wait_after + _sync_extra)
 
-    # ⭐ v25.3: Ctrl+A/C helpers — dùng cho P2 chu kỳ 1
-    def _adb_send_ctrl_combo(self, emu_id, keycode):
-        """Gửi Ctrl+<keycode> qua ADB input keycombination (Android 7+)."""
-        if not self.adb_ctrl:
-            return False
-        try:
-            self.adb_ctrl.run_cmd([
-                "-s", emu_id, "shell", "input", "keycombination",
-                "113", str(keycode)   # 113 = KEYCODE_CTRL_LEFT
-            ])
-            return True
-        except Exception as e:
-            logging.debug(f"[ADB] Ctrl+{keycode} lỗi: {e}")
-            return False
-
-    def select_all_and_copy(self, emu_id, wait_after=0.4):
-        """
-        Ctrl+A → Ctrl+C → đọc host clipboard.
-        LDPlayer phải bật "Shared Clipboard" trong Settings.
-        Trả về text đọc được hoặc None nếu fail.
-        """
-        KEYCODE_A = 29
-        KEYCODE_C = 31
-        if not self._adb_send_ctrl_combo(emu_id, KEYCODE_A):
+            # 5. Đọc host clipboard (retry 1 lần nếu rỗng)
+            for _attempt in (1, 2):
+                try:
+                    text = pyperclip.paste()
+                    if text:
+                        return str(text).strip()
+                    if _attempt == 1:
+                        # Retry: Ctrl+A/C lại
+                        logging.debug(
+                            "[Clipboard] Lần 1 rỗng — retry Ctrl+A/C")
+                        self._adb_send_ctrl_combo(emu_id, KEYCODE_A)
+                        time.sleep(0.15)
+                        self._adb_send_ctrl_combo(emu_id, KEYCODE_C)
+                        time.sleep(wait_after + 0.3)
+                except ImportError:
+                    logging.warning(
+                        "[Clipboard] pyperclip chưa cài — pip install pyperclip")
+                    return None
+                except Exception as e:
+                    logging.debug(f"[Clipboard] Lỗi đọc: {e}")
             return None
-        time.sleep(0.15)
-        if not self._adb_send_ctrl_combo(emu_id, KEYCODE_C):
-            return None
-        time.sleep(wait_after)   # Chờ LDPlayer sync sang host clipboard
-        try:
-            import pyperclip
-            text = pyperclip.paste()
-            if text:
-                return str(text).strip()
-        except ImportError:
-            logging.warning(
-                "[Clipboard] pyperclip chưa cài — pip install pyperclip")
-        except Exception as e:
-            logging.debug(f"[Clipboard] Lỗi đọc: {e}")
-        return None
+        finally:
+            _clipboard_lock.release()
 
     # ================================================================
     # PREPROCESS
@@ -1460,22 +1562,24 @@ class TeamManager:
             return None
     @staticmethod
     def _run_ocr(image_gray, langs, psm_list, oem_list, whitelist=None):
+        """⭐ v26.x: Bọc Semaphore(2) chống đốt CPU khi 12 acc OCR đồng thời."""
         results = []
         if not OCR_AVAILABLE or not _TESSERACT_INFO['ok'] or image_gray is None:
             return results
-        for oem in oem_list:
-            for lang in langs:
-                for psm in psm_list:
-                    try:
-                        base_cfg = f'--psm {psm} --oem {oem}'
-                        if whitelist:
-                            base_cfg += f' -c tessedit_char_whitelist={whitelist}'
-                        t = pytesseract.image_to_string(
-                            image_gray, lang=lang, config=base_cfg).strip()
-                        if t:
-                            results.append((lang, psm, oem, t))
-                    except Exception:
-                        pass
+        with _OCR_SEMAPHORE:
+            for oem in oem_list:
+                for lang in langs:
+                    for psm in psm_list:
+                        try:
+                            base_cfg = f'--psm {psm} --oem {oem}'
+                            if whitelist:
+                                base_cfg += f' -c tessedit_char_whitelist={whitelist}'
+                            t = pytesseract.image_to_string(
+                                image_gray, lang=lang, config=base_cfg).strip()
+                            if t:
+                                results.append((lang, psm, oem, t))
+                        except Exception:
+                            pass
         return results
 
     @staticmethod
@@ -1708,7 +1812,10 @@ class TeamManager:
                     cv2.circle(debug_frame,
                                result['title_info']['center'], 30,
                                (0, 255, 255), 3)
-                self._save_debug_image("debug_phase5_detect.png", debug_frame)
+                # ⭐ v27.x: Thêm emu_id vào tên file để không đè nhau
+                _eid = get_current_emu() or "unknown"
+                _sfx = _eid.replace("emulator-", "").replace(":", "_")
+                self._save_debug_image(f"debug_phase5_detect_{_sfx}.png", debug_frame)
             except Exception:
                 pass
 
@@ -1745,7 +1852,10 @@ class TeamManager:
         try:
             # ⭐ Đã crop ROI ở trên, chỉ cần chuyển xám ROI
             gray_roi = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
-            self._save_debug_image("debug_disconnect_roi.png", roi)
+            # ⭐ v27.x: Thêm emu_id vào tên file để không đè nhau
+            _eid = get_current_emu() or "unknown"
+            _sfx = _eid.replace("emulator-", "").replace(":", "_")
+            self._save_debug_image(f"debug_disconnect_roi_{_sfx}.png", roi)
 
             # ⭐ MỞ RỘNG SCALE: 0.75 → 1.30 (12 bước)
             scales = tuple(np.linspace(0.75, 1.30, 12))
@@ -1993,7 +2103,10 @@ class TeamManager:
                     cv2.circle(debug_frame, c_title, 30, (0, 255, 255), 3)
                 if c_popup:
                     cv2.circle(debug_frame, c_popup, 30, (0, 255, 0), 3)
-                self._save_debug_image("debug_phase6_detect.png", debug_frame)
+                # ⭐ v27.x: Thêm emu_id vào tên file để không đè nhau
+                _eid = get_current_emu() or "unknown"
+                _sfx = _eid.replace("emulator-", "").replace(":", "_")
+                self._save_debug_image(f"debug_phase6_detect_{_sfx}.png", debug_frame)
             except Exception:
                 pass
 
@@ -2022,7 +2135,9 @@ class TeamManager:
         return result
 
     def handle_phase_6_once(self, client_mode='LDPLAYER', emu_id=None,
-                             frame_bgr=None):
+                             frame_bgr=None, is_paused_callback=None,
+                             stop_after_revive=False,
+                             skip_hijack_mgmt=False):
         if frame_bgr is None and self.adb_ctrl and emu_id:
             try:
                 frame_bgr = self.adb_ctrl.screencap(emu_id)
@@ -2031,11 +2146,14 @@ class TeamManager:
         info = self.detect_phase_6_popup(frame_bgr)
         if PHASE_6_SAVE_PATCH_DEBUG:
             try:
+                # ⭐ v27.x: Thêm emu_id vào tên file để không đè nhau
+                _eid = get_current_emu() or "unknown"
+                _sfx = _eid.replace("emulator-", "").replace(":", "_")
                 if info.get('title_patch') is not None:
-                    self._save_debug_image("debug_phase6_title_patch.png",
+                    self._save_debug_image(f"debug_phase6_title_patch_{_sfx}.png",
                                             info['title_patch'])
                 if info.get('button_patch') is not None:
-                    self._save_debug_image("debug_phase6_button_patch.png",
+                    self._save_debug_image(f"debug_phase6_button_patch_{_sfx}.png",
                                             info['button_patch'])
             except Exception:
                 pass
@@ -2061,12 +2179,20 @@ class TeamManager:
             check_after_step = 10   # NPC hồi sinh ở bước 10 (flow 13)
 
         # ⭐ v23.35: Set hijack → main thread thoát phase hiện tại
-        set_hijack(emu_id)
+        # ⭐ NEW: skip_hijack_mgmt=True → main thread đã xử lý hijack, không set lại
+        if not skip_hijack_mgmt:
+            set_hijack(emu_id)
         try:
             logging.warning(f"[P6] Chạy {len(steps)} bước hồi sinh...")
             for idx, step_tuple in enumerate(steps, start=1):
                 if is_global_stop():
                     break
+                    
+                # ⭐ FIX: Ngắt P6 ngay lập tức nếu bị Pause
+                if is_paused_callback and is_paused_callback():
+                    logging.warning(f"[P6] ⏸️ Bị TẠM DỪNG tại bước {idx}. Ngắt P6!")
+                    return info # Trả về kết quả sớm, clear_hijack sẽ được gọi ở finally
+
                 action = step_tuple[0]
                 cx = step_tuple[1]
                 cy = step_tuple[2]
@@ -2144,6 +2270,13 @@ class TeamManager:
                     except Exception as e:
                         logging.warning(f"[P6] [B{idx}.5] Lỗi: {e}")
 
+                    # ⭐ NEW: Stop sau revive → character ở Đại Lý → P4 sell + heal + return
+                    if stop_after_revive:
+                        logging.warning(
+                            f"[P6] 🛑 Stop after revive (bước {idx}/{len(steps)}) — "
+                            f"character đang ở Đại Lý, chờ P4 sell + heal + return")
+                        break
+
             logging.info("[P6] Chờ 4s sau hồi sinh...")
             self._sleep_p6_only(4.0)
 
@@ -2153,7 +2286,8 @@ class TeamManager:
             logging.warning(
                 f"[P6] ✅ Xong Phase 6 ({len(steps)} bước) + 4s — clear hijack.")
         finally:
-            clear_hijack(emu_id)
+            if not skip_hijack_mgmt:
+                clear_hijack(emu_id)
         return info
 
     @staticmethod
@@ -2195,10 +2329,12 @@ class TeamManager:
         """
         ⭐ v24.71: Chạy 4 PSM × 2 lang + vote → tăng độ chính xác.
         Strip dấu sau OCR. VD: TôHiênY → TOHIENY
+        ⭐ v26.x: Force refresh — tránh đọc nhầm tên acc khác từ cache frame
+        (khi 12 acc chạy song song, cache 400ms có thể lẫn frame acc khác).
         """
         if frame_bgr is None and self.adb_ctrl and emu_id:
             try:
-                frame_bgr = self.adb_ctrl.screencap(emu_id)
+                frame_bgr = self.adb_ctrl.screencap(emu_id, force_refresh=True)
             except Exception:
                 pass
         frame_bgr = self._normalize_to_720p(frame_bgr)
@@ -2210,16 +2346,25 @@ class TeamManager:
             return ""
 
         # ══════════════════════════════════════════════════════
-        # Preprocess: Gray → Invert → Threshold
+        # ⭐ FIX OCR: Preprocess nâng cao (Khử nhiễu + Nối nét)
         # ══════════════════════════════════════════════════════
         gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
-        inv = cv2.bitwise_not(gray)
-
-        # ⭐ v24.71: Upscale 8x (thay 6x) — Tesseract cần ảnh lớn hơn
-        big = cv2.resize(inv, None, fx=8.0, fy=8.0,
-                         interpolation=cv2.INTER_CUBIC)
-        _, big = cv2.threshold(big, 0, 255,
-                                cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        
+        # 1. Lấy ngưỡng Otsu trên ảnh gốc để tách chữ (chữ trắng, nền đen)
+        _, thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        
+        # 2. Đảo ngược (chữ đen, nền trắng) cho chuẩn Tesseract
+        inv = cv2.bitwise_not(thresh)
+        
+        # 3. Phóng to 8x bằng LANCZOS4 (nét hơn CUBIC rất nhiều)
+        big = cv2.resize(inv, None, fx=8.0, fy=8.0, interpolation=cv2.INTER_LANCZOS4)
+        
+        # 4. Morphology: Xóa vết bẩn nhỏ (Open) và Nối nét đứt (Close)
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+        big = cv2.morphologyEx(big, cv2.MORPH_OPEN, kernel)   # Xóa nhiễu
+        big = cv2.morphologyEx(big, cv2.MORPH_CLOSE, kernel)  # Nối nét
+        
+        # 5. Thêm viền trắng
         big = cv2.copyMakeBorder(big, 40, 40, 40, 40,
                                   cv2.BORDER_CONSTANT, value=255)
         self._save_debug_image("debug_char_name_ocr_input.png", big)
@@ -2479,7 +2624,9 @@ class TeamManager:
 
         big = cv2.copyMakeBorder(big, 40, 40, 40, 40,
                                   cv2.BORDER_CONSTANT, value=255)
-        self._save_debug_image("debug_money_ocr_input.png", big)
+        # ⭐ v27.x: Tên file có emu_id → không ghi đè giữa các acc
+        _suffix = emu_id.replace("emulator-", "").replace(":", "_") if emu_id else "unknown"
+        self._save_debug_image(f"debug_money_ocr_input_{_suffix}.png", big)
 
         logging.info(
             f"[Money] Ảnh OCR input: shape={big.shape}, "
@@ -3031,6 +3178,11 @@ class TeamManager:
         """
         retry_attempt = 0
         while not is_global_stop():
+            # ⭐ FIX: Thoát ngay lập tức nếu bị P6 gọi (Hijack)
+            if is_hijacked():
+                logging.info("[PHASE 3] ⚡ Bị HIJACK (Trọng thương) — dừng P3 ngay!")
+                return {"status": "HIJACKED", "phase": "PHASE_3", "retry_attempt": retry_attempt}
+
             retry_attempt += 1
             logging.info(f"⚡ [PHASE 3] ==== Attempt {retry_attempt} (loop vô hạn) ====")
 
@@ -3109,7 +3261,7 @@ class TeamManager:
 
             s1x, s1y = COORD_SKILL_AREA_STEP1_720
             self._tap_at_720p(s1x, s1y, client_mode, emu_id)
-            self._sleep_with_event_pump(2.0, event_pump)
+            self._sleep_with_event_pump(1.5, event_pump)  # ⭐ Giảm từ 2.0s → 1.5s
 
             if is_global_stop():
                 return {"status": "STOPPED", "phase": "PHASE_3"}
@@ -3121,17 +3273,34 @@ class TeamManager:
             if is_global_stop():
                 return {"status": "STOPPED", "phase": "PHASE_3"}
 
-            frame_check2 = None
-            if self.adb_ctrl and emu_id:
-                try:
-                    frame_check2 = self.adb_ctrl.screencap(emu_id)
-                except Exception:
-                    pass
+            # ⭐ FIX v27.x: Retry check DAILY 3 lần × 2s delay
+            # - Chống screenshot lag + animation "phù về thành" chưa render xong
+            # - Dùng force_refresh=True để bypass cache 400ms
             at_daily = False
-            if frame_check2 is not None:
-                daily_info = self.detect_dai_ly_location(
-                    frame_check2, use_ocr=phase_4_use_ocr)
-                at_daily = bool(daily_info.get('detected', False))
+            for _check_retry in range(3):
+                frame_check2 = None
+                if self.adb_ctrl and emu_id:
+                    try:
+                        frame_check2 = self.adb_ctrl.screencap(
+                            emu_id, force_refresh=True)
+                    except Exception:
+                        pass
+                if frame_check2 is not None:
+                    daily_info = self.detect_dai_ly_location(
+                        frame_check2, use_ocr=phase_4_use_ocr)
+                    at_daily = bool(daily_info.get('detected', False))
+                    if at_daily:
+                        if _check_retry > 0:
+                            logging.info(
+                                f"[PHASE 3] ✅ Check lần {_check_retry+1} → DAILY "
+                                f"(method={daily_info.get('method')})")
+                        break
+                if not at_daily and _check_retry < 2:
+                    logging.info(
+                        f"[PHASE 3] ⏳ Check lần {_check_retry+1} chưa thấy DAILY — chờ 2s...")
+                    self._sleep_with_event_pump(2.0, event_pump)
+                    if is_global_stop():
+                        return {"status": "STOPPED", "phase": "PHASE_3"}
 
             if not at_daily:
                 logging.warning(f"[Phase 3] ❌ Không ở đại lý — RETRY lần {retry_attempt}")
@@ -3162,10 +3331,30 @@ class TeamManager:
                 rx3, ry3 = PHASE_3_RETRY_STEP3_720
                 logging.info(f"[PHASE 3]   [R3] Click ({rx3}, {ry3}) — Stuck Detection (threshold=2) cho nhân vật chạy về đại lý")
                 self._tap_at_720p(rx3, ry3, client_mode, emu_id)
-                self.wait_for_arrival_stuck_only(
+                stuck_res = self.wait_for_arrival_stuck_only(
                     emulator_id=emu_id, poll_interval=2.0, event_pump=event_pump,
                     target_location=None, click_rescue_coord=(632, 700),
                     stuck_threshold=2, max_wait=None, check_daily_rescue=False)
+
+                # ⭐ FIX v27.x: Nếu Stuck Detection xác nhận character ở DAILY
+                # → NHẢY THẲNG Phase 4 SHORT (không cần loop Attempt mới)
+                if stuck_res.get('status') == 'ARRIVED':
+                    last_loc = stuck_res.get('last_current_location') or {}
+                    last_map_norm = (last_loc.get('map_norm') or '').upper()
+                    if ('DAILY' in last_map_norm
+                            or 'DAILI' in last_map_norm
+                            or 'DAI1Y' in last_map_norm):
+                        logging.info(
+                            f"[PHASE 3] ✅ Stuck xác nhận DAILY "
+                            f"(Map='{last_loc.get('map_name')}' "
+                            f"coord=({last_loc.get('x')},{last_loc.get('y')})) "
+                            f"→ NHẢY THẲNG PHASE 4 SHORT")
+                        if run_phase_4_after:
+                            p4_result = self.execute_phase_4_after_arrival(
+                                client_mode=client_mode, emu_id=emu_id,
+                                event_pump=event_pump)
+                            result["phase_4"] = p4_result
+                        return result
 
                 # Capture frame mới sau retry
                 if self.adb_ctrl and emu_id:
@@ -3196,8 +3385,8 @@ class TeamManager:
         self._tap_at_720p(s1x, s1y, client_mode, emu_id)
         clicks.append((s1x, s1y))
         
-        # ⭐ P4 SHORT: Chờ 15s cứng để lên ngựa xong
-        logging.info("[P4 Short] 🐎 Chờ 15s để lên ngựa...")
+        # ⭐ P4 SHORT: Chờ cứng để lên ngựa xong (Sửa log cho khớp với thực tế)
+        logging.info(f"[P4 Short] 🐎 Chờ {PHASE_4_AFTER_ARRIVAL_DELAY1:.0f}s để lên ngựa...")
         self._sleep_with_event_pump(PHASE_4_AFTER_ARRIVAL_DELAY1, event_pump,
                                      jitter_mode='none')
                                      
@@ -4232,7 +4421,9 @@ class TeamManager:
                                 on_money_read=None,
                                 last_known_gold=None,     # ⭐ v24.27: MỚI
                                 arrival_poll_interval=2.0,   # ⭐ v24.5
-                                **_ignored):
+                                on_p4_release=None,       # ⭐ v27.x: release P4 lock sớm sau B10
+                                auto_healing=False,       # ⭐ MỚI: Cờ Trị liệu
+                                    **_ignored):
         # ⭐ Báo map bắt đầu Phase 4 = Đại Lý
         if on_map_changed is not None:
             try:
@@ -4284,54 +4475,70 @@ class TeamManager:
         sell_attempts = 0
         sell_success = False
         gold_after = None   # ⭐ v24.27
+        
+        # ⭐ v27.x: Tối ưu CPU - Chỉ Poll check túi đồ 3s/lần
+        last_check_time = time.time()
+        CHECK_INTERVAL = 3.0
+
         while not is_global_stop():
             sell_attempts += 1
-            frame_bgr = None
-            if self.adb_ctrl and emu_id:
-                try:
-                    frame_bgr = self.adb_ctrl.screencap(emu_id)
-                except Exception:
-                    pass
-            if frame_bgr is not None and self._is_equipment_grid_empty(frame_bgr):
-                sell_success = True
-                logging.info(
-                    f"[Phase 4 - Sell] ✅ Grid rỗng sau {sell_attempts} lần click")
 
-                # ⭐ v24.27: Đọc vàng SAU BÁN — 3×1.5s
-                logging.info("[Money] 🔍 Đọc vàng sau khi bán (3×1.5s)...")
-                gold_after = self.read_gold_with_retry(
-                    emu_id, tries=3, interval=1.5)
-
-                if gold_after is None:
-                    logging.warning(
-                        "[Money] ⚠️ Không đọc được vàng sau bán — "
-                        "bỏ qua cycle này (không emit)")
-                elif not money_before_reliable:
-                    logging.warning(
-                        "[Money] ⚠️ money_before không tin cậy → "
-                        "không emit callback (UI giữ nguyên)")
-                else:
-                    money_delta = gold_after - money_before_gold
-                    if money_delta < 0:
-                        logging.warning(
-                            f"[Money] ⚠️ Delta âm ({money_delta:+d}) — "
-                            f"bán đồ phải TĂNG vàng → bỏ qua (không emit)")
-                    else:
-                        logging.info(
-                            f"[Money] 💰 Delta: {money_before_gold:,} → "
-                            f"{gold_after:,} = {money_delta:+d} vàng")
-                        if on_money_read is not None:
-                            try:
-                                on_money_read(money_delta)
-                            except Exception as e:
-                                logging.warning(
-                                    f"[Money] on_money_read callback lỗi: {e}")
-                break
+            # 1. Click bán ngay lập tức
             self._tap_at_720p(sx, sy, client_mode, emu_id)
             clicks.append((sx, sy))
-            # ⭐ v24.28: jitter_mode='upper' → 1.25s → 1.25–1.69s (không vượt quá 1.69s)
+
+            # 2. Fix cứng 1s sau khi click bán
             self._sleep_with_event_pump(PHASE_4_SELL_LOOP_INTERVAL, event_pump,
-                                         jitter_mode='upper')
+                                         jitter_mode='none')
+
+            # 3. Chỉ chụp ảnh và check túi đồ mỗi 3 giây
+            now = time.time()
+            if now - last_check_time >= CHECK_INTERVAL:
+                last_check_time = now
+                
+                frame_bgr = None
+                if self.adb_ctrl and emu_id:
+                    try:
+                        frame_bgr = self.adb_ctrl.screencap(emu_id)
+                    except Exception:
+                        pass
+                        
+                # ⭐ BƯỚC NÀY PHẢI NẰM TRONG KHỐI IF NÀY
+                if frame_bgr is not None and self._is_equipment_grid_empty(frame_bgr):
+                    sell_success = True
+                    logging.info(
+                        f"[Phase 4 - Sell] ✅ Grid rỗng sau {sell_attempts} lần click (Poll {CHECK_INTERVAL}s)")
+
+                    # ⭐ v24.27: Đọc vàng SAU BÁN — 3×1.5s
+                    logging.info("[Money] 🔍 Đọc vàng sau khi bán (3×1.5s)...")
+                    gold_after = self.read_gold_with_retry(
+                        emu_id, tries=3, interval=1.5)
+
+                    if gold_after is None:
+                        logging.warning(
+                            "[Money] ⚠️ Không đọc được vàng sau bán — "
+                            "bỏ qua cycle này (không emit)")
+                    elif not money_before_reliable:
+                        logging.warning(
+                            "[Money] ⚠️ money_before không tin cậy → "
+                            "không emit callback (UI giữ nguyên)")
+                    else:
+                        money_delta = gold_after - money_before_gold
+                        if money_delta < 0:
+                            logging.warning(
+                                f"[Money] ⚠️ Delta âm ({money_delta:+d}) — "
+                                f"bán đồ phải TĂNG vàng → bỏ qua (không emit)")
+                        else:
+                            logging.info(
+                                f"[Money] 💰 Delta: {money_before_gold:,} → "
+                                f"{gold_after:,} = {money_delta:+d} vàng")
+                            if on_money_read is not None:
+                                try:
+                                    on_money_read(money_delta)
+                                except Exception as e:
+                                    logging.warning(
+                                        f"[Money] on_money_read callback lỗi: {e}")
+                    break # Thoát vòng lặp vì đã bán xong
 
         # Nếu user bấm Stop giữa loop → trả về STOPPED
         if is_global_stop() and not sell_success:
@@ -4364,28 +4571,62 @@ class TeamManager:
             is_chat = (cx, cy) == COORD_PHASE_4_CLICK_CHAT_LINE_720
 
             if action == "click":
-                # ⭐ ĐÃ XÓA LOGIC BỎ QUA CLICK. Luôn click đủ 11 bước.
-                self._tap_at_720p(cx, cy, client_mode, emu_id)
-                clicks.append((cx, cy))
+                # ⭐ 1. Nếu KHÔNG TÍCH TRỊ LIỆU: Bỏ qua hoàn toàn Bước 6, 7, 8, 9, 10
+                if not auto_healing and (6 <= step_index <= 10):
+                    pass 
+                
+                # ⭐ 2. Nếu CÓ TÍCH TRỊ LIỆU: Chạy toàn bộ logic Trị liệu tại Bước 6
+                elif step_index == 6 and auto_healing:
+                    logging.info("[P4 Trị Liệu] Có cờ Trị liệu -> Đi đường vòng qua NPC Trị Liệu...")
+                    # 1. Click Link xanh 1 (Chạy tới NPC)
+                    self._tap_at_720p(632, 700, client_mode, emu_id)
+                    clicks.append((632, 700))
+                    self._sleep_with_event_pump(2.0, event_pump) # Chờ lấy đà phi ngựa
+
+                    # 2. Chờ đến NPC (Stuck Detection)
+                    logging.info("[P4 Ext] B6: Chạy tới NPC — Stuck Detection (threshold=2)...")
+                    self.wait_for_arrival_stuck_only(
+                        emulator_id=emu_id, poll_interval=2.0, event_pump=event_pump,
+                        target_location=None, click_rescue_coord=(632, 700),
+                        stuck_threshold=2, max_wait=None, check_daily_rescue=False)
+                    
+                    # 3. Tương tác NPC Trị liệu
+                    self._tap_at_720p(844, 478, client_mode, emu_id)
+                    self._sleep_with_event_pump(1.5, event_pump)
+                    for _ in range(3):
+                        self._tap_at_720p(450, 417, client_mode, emu_id)
+                        self._sleep_with_event_pump(1.0, event_pump)
+                    logging.info("[P4 Trị Liệu] ✅ Đã xong trị liệu, chuẩn bị chạy về bãi.")
+                
+                # ⭐ 3. Nếu CÓ TÍCH TRỊ LIỆU: Bỏ qua Bước 7, 8, 9, 10 (vì đã làm ở Bước 6)
+                elif auto_healing and (7 <= step_index <= 10):
+                    pass
+                
+                # ⭐ 4. Các bước còn lại (Bước 1-5 và Bước 11): Click bình thường
+                else:
+                    self._tap_at_720p(cx, cy, client_mode, emu_id)
+                    clicks.append((cx, cy))
+
             elif action == "paste":
                 self._tap_at_720p(cx, cy, client_mode, emu_id)
                 clicks.append((cx, cy))
                 self._sleep_with_event_pump(0.3, event_pump)
                 self._type_text(text, client_mode, emu_id)
 
+            # ⭐ FIX: Nếu bước này bị BỎ QUA (do không tích Trị liệu) thì reset delay về 0
+            # để tránh việc Tool ngồi chờ vô ích (khựng 8s)
+            if action == "click" and not auto_healing and (6 <= step_index <= 10):
+                delay = 0
+            elif action == "click" and auto_healing and (7 <= step_index <= 10):
+                delay = 0
+
             ext_count += 1
             if delay > 0:
                 self._sleep_with_event_pump(delay, event_pump)
-            elif cx == 632 and cy == 700:
-                # ⭐ Stuck Detection cho bước click Link xanh 1 (Chạy tới NPC)
-                logging.info("[P4 Ext] B6: Chạy tới NPC — Stuck Detection (threshold=2)...")
-                self.wait_for_arrival_stuck_only(
-                    emulator_id=emu_id, poll_interval=2.0, event_pump=event_pump,
-                    target_location=None, click_rescue_coord=(632, 700),
-                    stuck_threshold=2, max_wait=None, check_daily_rescue=False)
 
             # ═══════════════════════════════════════════════════════════════
             # ⭐ BƯỚC 10: KIỂM TRA VÀ TELEPORT (Sau khi click 450, 417 lần 3)
+            # ⭐ v27.x: Release P4 lock NGAY SAU B10 — acc kế tiếp vào P3 song song
             # ═══════════════════════════════════════════════════════════════
             if step_index == 10:
                 try:
@@ -4448,6 +4689,18 @@ class TeamManager:
                         is_teleported = True
                 except Exception as e:
                     logging.error(f"[P4 Branch] Lỗi: {e}")
+                finally:
+                    # ⭐ v27.x: Release P4 lock NGAY sau B10
+                    # - Áp dụng cả nhánh Phó Bản (return sớm)
+                    # - Acc kế tiếp trong queue được cấp lock vào P3 bán song song
+                    # - KHÔNG emit signal — signal vẫn emit 1 lần từ finally ngoài
+                    #   (run()/_run_goto_mode()) để tránh log "🏁 Đã bán xong" 2 lần
+                    if on_p4_release is not None:
+                        try:
+                            on_p4_release()
+                        except Exception as _rel_e:
+                            logging.warning(
+                                f"[P4Lock] on_p4_release callback lỗi: {_rel_e}")
 
             # ═══════════════════════════════════════════════════════════════
             # ⭐ BƯỚC 11: CLICK LINK XANH & CHỜ ARRIVAL (Chạy cho cả 2 trường hợp)

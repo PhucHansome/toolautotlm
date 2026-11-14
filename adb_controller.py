@@ -21,6 +21,10 @@ class ADBController:
     # ⭐ Cache frame — 3 thread (P4/P5/P6) dùng chung, không chụp lại
     FRAME_CACHE_TTL = 0.4   # 400ms
 
+    # ⭐ v26.x: Semaphore chống nghẽn ADB khi 12 acc chạy đồng thời.
+    # Tối đa 3 lệnh ADB (run_cmd, screencap raw/png) chạy song song.
+    _ADB_SEMAPHORE = _threading.Semaphore(3)
+
     def __init__(self, custom_adb_path=None):
         self.adb_path = custom_adb_path or self.find_ldplayer_adb()
         logging.info(f"Khởi tạo ADB Controller với đường dẫn: {self.adb_path}")
@@ -75,22 +79,48 @@ class ADBController:
         return "D:/LDPlayer/LDPlayer14/adb.exe"
 
     def run_cmd(self, args):
-        """Thực thi lệnh adb an toàn — ẩn CMD trên Windows"""
+        """Thực thi lệnh adb an toàn — ẩn CMD trên Windows.
+        ⭐ v26.x: Bọc Semaphore(3) chống nghẽn khi 12 acc chạy song song.
+        ⭐ v27.x: Tăng timeout 10s→20s để tránh kill nhầm khi CPU lag.
+        """
         cmd = [self.adb_path] + args
         try:
-            # ⭐ CREATE_NO_WINDOW: không tạo console cho adb.exe
-            # → Fix triệt để CMD nhấp nháy khi chạy pythonw.exe
-            res = subprocess.run(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                timeout=10,
-                creationflags=self._NO_WINDOW_FLAG,
-            )
-            return res.stdout.decode('utf-8', errors='ignore')
+            with ADBController._ADB_SEMAPHORE:
+                # ⭐ CREATE_NO_WINDOW: không tạo console cho adb.exe
+                # → Fix triệt để CMD nhấp nháy khi chạy pythonw.exe
+                res = subprocess.run(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    timeout=20,
+                    creationflags=self._NO_WINDOW_FLAG,
+                )
+                return res.stdout.decode('utf-8', errors='ignore')
+        except subprocess.TimeoutExpired:
+            logging.warning(
+                f"[ADB] ⏱️ Timeout 20s cho "
+                f"{cmd[1] if len(cmd) > 1 else '?'} — CPU lag, bỏ qua")
+            return ""
         except Exception as e:
             logging.error(f"Lỗi chạy lệnh ADB {cmd}: {e}")
             return ""
+
+    def _run_cmd_fast(self, args):
+        """⭐ v27.x: Chạy lệnh KHÔNG chờ output — Popen fire & forget.
+        Áp dụng cho tap/swipe/input_text/keyevent (không cần đọc output).
+        Process Popen bị GC → handle đóng, child process tự chạy tiếp.
+        """
+        cmd = [self.adb_path] + args
+        try:
+            with ADBController._ADB_SEMAPHORE:
+                subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=self._NO_WINDOW_FLAG,
+                )
+        except Exception as e:
+            logging.error(f"Lỗi chạy lệnh fast ADB {cmd}: {e}")
 
     def connect_ldplayer(self):
         """Tự động gọi lệnh adb connect tới các cổng localhost của giả lập LDPlayer"""
@@ -174,19 +204,21 @@ class ADBController:
     def _screencap_raw(self, device_id):
         """
         ⭐ Chụp raw RGBA (không encode PNG) → nhanh hơn 3-5x.
+        ⭐ v26.x: Bọc Semaphore(3) chống nghẽn khi 12 acc cùng chụp.
 
         Format raw: 12 bytes header (w, h, format) + pixel data RGBA8888
         Tổng = 12 + w*h*4 bytes
         """
         cmd = [self.adb_path, "-s", device_id, "exec-out", "screencap"]
         try:
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                creationflags=self._NO_WINDOW_FLAG,
-            )
-            raw_bytes, _ = proc.communicate(timeout=5)
+            with ADBController._ADB_SEMAPHORE:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    creationflags=self._NO_WINDOW_FLAG,
+                )
+                raw_bytes, _ = proc.communicate(timeout=5)
             if not raw_bytes or len(raw_bytes) < 16:
                 return None
 
@@ -214,16 +246,18 @@ class ADBController:
             return None
 
     def _screencap_png(self, device_id):
-        """⭐ Fallback: PNG (chậm hơn nhưng tương thích cao)."""
+        """⭐ Fallback: PNG (chậm hơn nhưng tương thích cao).
+        ⭐ v26.x: Bọc Semaphore(3) chống nghẽn khi 12 acc cùng chụp."""
         cmd = [self.adb_path, "-s", device_id, "exec-out", "screencap", "-p"]
         try:
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                creationflags=self._NO_WINDOW_FLAG,
-            )
-            raw_bytes, _ = proc.communicate(timeout=5)
+            with ADBController._ADB_SEMAPHORE:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    creationflags=self._NO_WINDOW_FLAG,
+                )
+                raw_bytes, _ = proc.communicate(timeout=5)
             if not raw_bytes or len(raw_bytes) < 100:
                 return None
 
@@ -244,39 +278,35 @@ class ADBController:
     def tap(self, device_id, x, y, delay=0.1):
         """
         Chạm cảm ứng tại tọa độ (x, y).
-        ⭐ v24.20: Bỏ qua nếu device không tồn tại → tránh treo UI 10s.
+        ⭐ v27.x: BỎ check get_devices() → giảm 66% adb.exe spawn.
+        ⭐ v27.x: Dùng _run_cmd_fast (Popen fire&forget) → không block thread.
+        Lệnh adb tự fail ~50ms nếu device chết, không cần pre-check.
         """
-        # ⭐ Quick check: device có trong danh sách không
-        try:
-            if device_id not in self.get_devices():
-                logging.warning(
-                    f"[ADB] Bỏ qua tap — device {device_id} không khả dụng")
-                return
-        except Exception:
-            pass
-
-        self.run_cmd(["-s", device_id, "shell", "input", "tap",
+        self._run_cmd_fast(["-s", device_id, "shell", "input", "tap",
                       str(int(x)), str(int(y))])
         if delay > 0:
             time.sleep(delay)
 
     def swipe(self, device_id, x1, y1, x2, y2, duration_ms=300):
-        """Vuốt từ (x1, y1) đến (x2, y2)"""
-        self.run_cmd([
+        """Vuốt từ (x1, y1) đến (x2, y2)
+        ⭐ v27.x: Dùng _run_cmd_fast — không block thread."""
+        self._run_cmd_fast([
             "-s", device_id, "shell", "input", "swipe",
             str(int(x1)), str(int(y1)), str(int(x2)), str(int(y2)), str(duration_ms)
         ])
         time.sleep(duration_ms / 1000.0 + 0.1)
 
     def input_text(self, device_id, text):
-        """Nhập nội dung văn bản chuẩn xác không bị nuốt ký tự"""
+        """Nhập nội dung văn bản chuẩn xác không bị nuốt ký tự
+        ⭐ v27.x: Dùng _run_cmd_fast — không block thread."""
         escaped_text = text.replace(" ", "%s")
-        self.run_cmd(["-s", device_id, "shell", "input", "text", escaped_text])
+        self._run_cmd_fast(["-s", device_id, "shell", "input", "text", escaped_text])
         time.sleep(0.3)
 
     def keyevent(self, device_id, key_code):
-        """Gửi mã phím Android (ví dụ: 66 là Enter, 4 là Back)"""
-        self.run_cmd(["-s", device_id, "shell", "input", "keyevent", str(key_code)])
+        """Gửi mã phím Android (ví dụ: 66 là Enter, 4 là Back)
+        ⭐ v27.x: Dùng _run_cmd_fast — không block thread."""
+        self._run_cmd_fast(["-s", device_id, "shell", "input", "keyevent", str(key_code)])
         time.sleep(0.2)
 
     def get_screen_size(self, device_id):

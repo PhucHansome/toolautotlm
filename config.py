@@ -4,7 +4,7 @@ Tọa độ được đo đạc chính xác trên giả lập LDPlayer tỷ lệ
 """
 
 APP_TITLE = "ThanlongMobile Auto"
-APP_VERSION = "2.4.1"
+APP_VERSION = "2.5.0"
 
 # Cấu hình danh mục Map và quy tắc phân loại vị trí bán đồ Lạc Dương
 MAP_CONFIGS = {
