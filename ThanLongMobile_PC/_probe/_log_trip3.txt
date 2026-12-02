@@ -1,0 +1,728 @@
+start 89361 end None
+[13:01:54] [INFO] [Dummy-4] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[13:01:54] [INFO] [Dummy-4] 🏯 Bãi train nằm trong Phó Bản Mộ Dung — link chat không tự chạy, vào cổng theo luật teleport (@GOTO_15_160_26)
+[13:01:54] [WARNING] [Dummy-4] [Phó Bản] 🏯 Bắt đầu luồng 12 bước cho [Phó Bản Mộ Dung]. Train spot: @GOTO_1500_68_75
+[13:01:55] [INFO] [Dummy-7] [PoolTrip] PC_407D0 chờ lượt (#1) — PC_307D4 đang giao dịch
+[13:01:56] [INFO] [Dummy-8] [PoolTrip] PC_707C6 chờ lượt (#2) — PC_307D4 đang giao dịch
+[13:01:56] [INFO] [Dummy-9] [PoolTrip] PC_B07EE chờ lượt (#3) — PC_307D4 đang giao dịch
+[13:01:57] [INFO] [Dummy-10] [PoolTrip] PC_17080E chờ lượt (#4) — PC_307D4 đang giao dịch
+[13:02:05] [INFO] [Dummy-4] [Phó Bản] 🏃 Chạy tới NPC cổng — Stuck Detection (threshold=2)...
+[13:02:05] [INFO] [Dummy-4] [Arrival] ⏳ Chờ 4s khởi động sau khi click link rồi mới bắt đầu poll...
+[13:02:09] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:10] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:10] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:10] [INFO] [Dummy-4] [Arrival] Poll #1: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:02:12] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:12] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:13] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:13] [INFO] [Dummy-4] [Arrival] Poll #2: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:02:16] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:16] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:16] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:16] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (1/5), chờ 4s khởi động
+[13:02:20] [INFO] [Dummy-4] [Arrival] Poll #3: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:02:23] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:23] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:24] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:24] [INFO] [Dummy-4] [Arrival] Poll #4: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:02:26] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:26] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:27] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:27] [INFO] [Dummy-4] [Arrival] Poll #5: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:02:30] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:30] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:31] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:31] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (2/5), chờ 4s khởi động
+[13:02:36] [INFO] [Dummy-4] [Arrival] Poll #6: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:02:37] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:37] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:38] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:38] [INFO] [Dummy-4] [Arrival] Poll #7: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:02:42] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:42] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:42] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:42] [INFO] [Dummy-4] [Arrival] Poll #8: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:02:45] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:45] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:45] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:45] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (3/5), chờ 4s khởi động
+[13:02:48] [INFO] [Dummy-4] [Arrival] Poll #9: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:02:51] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:51] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:52] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:52] [INFO] [Dummy-4] [Arrival] Poll #10: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:02:55] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:55] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:02:56] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:02:56] [INFO] [Dummy-4] [Arrival] Poll #11: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:02:59] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:02:59] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:00] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:00] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (4/5), chờ 4s khởi động
+[13:03:04] [INFO] [Dummy-4] [Arrival] Poll #12: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:03:07] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:07] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:07] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:07] [INFO] [Dummy-4] [Arrival] Poll #13: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:03:10] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:10] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:10] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:10] [INFO] [Dummy-4] [Arrival] Poll #14: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:03:13] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:13] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:13] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:13] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (5/5), chờ 4s khởi động
+[13:03:17] [INFO] [Dummy-4] [Arrival] Poll #15: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:03:20] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:20] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:21] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:21] [INFO] [Dummy-4] [Arrival] Poll #16: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:03:24] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:24] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:24] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:24] [INFO] [Dummy-4] [Arrival] Poll #17: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:03:27] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:27] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:28] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:28] [WARNING] [Dummy-4] [Arrival] ❌ Đứng yên tại (131, 26) — đã click lại link 5 lần vẫn chưa chạy → TIMEOUT
+[13:03:28] [INFO] [Dummy-4] [Phó Bản] 🔎 Đã dừng chạy (status=TIMEOUT) — xác minh NPC cổng trước khi click
+[13:03:29] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:29] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:29] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:29] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:03:32] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:32] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:32] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:32] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:03:34] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:34] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:35] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:35] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:03:37] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:37] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:37] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:37] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:03:39] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:03:39] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:03:40] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:03:40] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:03:41] [ERROR] [Dummy-4] [Phó Bản] ⛔ Chưa xác nhận đúng NPC cổng (160,26 + icon '...') — KHÔNG click NPC/map, dừng để tránh bấm mù
+[13:03:41] [ERROR] [Dummy-4] ⛔ Chưa vào được Phó Bản Mộ Dung (GATE_NOT_REACHED) — không bấm mù
+[13:03:41] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_307D4 nhả lượt
+[13:03:41] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:03:42] [INFO] [Dummy-7] [PoolTrip] ✅ PC_407D0 được lượt giao dịch
+[13:03:43] [INFO] [Dummy-4] 📦 Phụ PC_407D0 xin giao dịch — trưởng đi tới bãi
+[13:03:43] [INFO] [Dummy-4] 🏯 Bãi train nằm trong Phó Bản Mộ Dung — link chat không tự chạy, vào cổng theo luật teleport (@GOTO_15_160_26)
+[13:03:43] [WARNING] [Dummy-4] [Phó Bản] 🏯 Bắt đầu luồng 12 bước cho [Phó Bản Mộ Dung]. Train spot: @GOTO_1500_67_68
+[13:03:55] [INFO] [Dummy-4] [Phó Bản] 🏃 Chạy tới NPC cổng — Stuck Detection (threshold=2)...
+[13:03:55] [INFO] [Dummy-4] [Arrival] ⏳ Chờ 4s khởi động sau khi click link rồi mới bắt đầu poll...
+[13:04:00] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:00] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:01] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:01] [INFO] [Dummy-4] [Arrival] Poll #1: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:04:04] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:04] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:05] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:05] [INFO] [Dummy-4] [Arrival] Poll #2: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:04:07] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:07] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:08] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:08] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (1/5), chờ 4s khởi động
+[13:04:13] [INFO] [Dummy-4] [Arrival] Poll #3: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:04:15] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:15] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:16] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:16] [INFO] [Dummy-4] [Arrival] Poll #4: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:04:19] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:19] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:20] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:20] [INFO] [Dummy-4] [Arrival] Poll #5: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:04:22] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:22] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:23] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:23] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (2/5), chờ 4s khởi động
+[13:04:27] [INFO] [Dummy-4] [Arrival] Poll #6: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:04:30] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:30] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:30] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:30] [INFO] [Dummy-4] [Arrival] Poll #7: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:04:33] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:33] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:34] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:34] [INFO] [Dummy-4] [Arrival] Poll #8: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:04:37] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:37] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:37] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:37] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (3/5), chờ 4s khởi động
+[13:04:43] [INFO] [Dummy-4] [Arrival] Poll #9: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:04:45] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:45] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:45] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:45] [INFO] [Dummy-4] [Arrival] Poll #10: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:04:47] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:47] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:48] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:48] [INFO] [Dummy-4] [Arrival] Poll #11: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:04:50] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:50] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:51] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:51] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (4/5), chờ 4s khởi động
+[13:04:55] [INFO] [Dummy-4] [Arrival] Poll #12: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:04:58] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:04:58] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:04:58] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:04:58] [INFO] [Dummy-4] [Arrival] Poll #13: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:05:01] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:05:01] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:05:02] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:02] [INFO] [Dummy-4] [Arrival] Poll #14: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:05:04] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:05:04] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:05:05] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:05] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (5/5), chờ 4s khởi động
+[13:05:09] [INFO] [Dummy-4] [Arrival] Poll #15: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:05:12] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:05:12] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:05:13] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:13] [INFO] [Dummy-4] [Arrival] Poll #16: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:05:16] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:05:16] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:05:17] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:17] [INFO] [Dummy-4] [Arrival] Poll #17: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:05:19] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:05:19] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:05:19] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:19] [WARNING] [Dummy-4] [Arrival] ❌ Đứng yên tại (131, 26) — đã click lại link 5 lần vẫn chưa chạy → TIMEOUT
+[13:05:19] [INFO] [Dummy-4] [Phó Bản] 🔎 Đã dừng chạy (status=TIMEOUT) — xác minh NPC cổng trước khi click
+[13:05:20] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:05:20] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:05:21] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:21] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:05:23] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:05:23] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:05:23] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:23] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:05:25] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:05:25] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:05:26] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:26] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:05:27] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:05:27] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:05:28] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:28] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:05:30] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:05:30] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:05:31] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:31] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:05:33] [ERROR] [Dummy-4] [Phó Bản] ⛔ Chưa xác nhận đúng NPC cổng (160,26 + icon '...') — KHÔNG click NPC/map, dừng để tránh bấm mù
+[13:05:33] [ERROR] [Dummy-4] ⛔ Chưa vào được Phó Bản Mộ Dung (GATE_NOT_REACHED) — không bấm mù
+[13:05:33] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_407D0 nhả lượt
+[13:05:33] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:05:34] [INFO] [Dummy-8] [PoolTrip] ✅ PC_707C6 được lượt giao dịch
+[13:05:35] [INFO] [Dummy-4] 📦 Phụ PC_707C6 xin giao dịch — trưởng đi tới bãi
+[13:05:35] [INFO] [Dummy-4] 🏯 Bãi train nằm trong Phó Bản Mộ Dung — link chat không tự chạy, vào cổng theo luật teleport (@GOTO_15_160_26)
+[13:05:35] [WARNING] [Dummy-4] [Phó Bản] 🏯 Bắt đầu luồng 12 bước cho [Phó Bản Mộ Dung]. Train spot: @GOTO_1500_66_58
+[13:05:46] [INFO] [Dummy-4] [Phó Bản] 🏃 Chạy tới NPC cổng — Stuck Detection (threshold=2)...
+[13:05:46] [INFO] [Dummy-4] [Arrival] ⏳ Chờ 4s khởi động sau khi click link rồi mới bắt đầu poll...
+[13:05:51] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:05:51] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:05:51] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:51] [INFO] [Dummy-4] [Arrival] Poll #1: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:05:53] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:05:53] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:05:54] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:54] [INFO] [Dummy-4] [Arrival] Poll #2: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:05:56] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:05:56] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:05:57] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:05:57] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (1/5), chờ 4s khởi động
+[13:06:00] [INFO] [Dummy-4] [Arrival] Poll #3: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:06:03] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:03] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:03] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:03] [INFO] [Dummy-4] [Arrival] Poll #4: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:06:05] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:05] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:06] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:06] [INFO] [Dummy-4] [Arrival] Poll #5: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:06:09] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:09] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:09] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:09] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (2/5), chờ 4s khởi động
+[13:06:13] [INFO] [Dummy-4] [Arrival] Poll #6: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:06:15] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:15] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:16] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:16] [INFO] [Dummy-4] [Arrival] Poll #7: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:06:18] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:18] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:18] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:18] [INFO] [Dummy-4] [Arrival] Poll #8: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:06:21] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:21] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:22] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:22] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (3/5), chờ 4s khởi động
+[13:06:26] [INFO] [Dummy-4] [Arrival] Poll #9: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:06:29] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:29] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:29] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:29] [INFO] [Dummy-4] [Arrival] Poll #10: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:06:31] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:31] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:32] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:32] [INFO] [Dummy-4] [Arrival] Poll #11: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:06:34] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:34] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:34] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:34] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (4/5), chờ 4s khởi động
+[13:06:40] [INFO] [Dummy-4] [Arrival] Poll #12: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:06:43] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:43] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:43] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:43] [INFO] [Dummy-4] [Arrival] Poll #13: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:06:45] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:45] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:46] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:46] [INFO] [Dummy-4] [Arrival] Poll #14: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:06:49] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:49] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:50] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:50] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (5/5), chờ 4s khởi động
+[13:06:54] [INFO] [Dummy-4] [Arrival] Poll #15: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:06:56] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:56] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:57] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:57] [INFO] [Dummy-4] [Arrival] Poll #16: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:06:59] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:06:59] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:06:59] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:06:59] [INFO] [Dummy-4] [Arrival] Poll #17: Map='PHOBANMONIINB' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:07:02] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:07:02] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:07:03] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:07:03] [WARNING] [Dummy-4] [Arrival] ❌ Đứng yên tại (131, 26) — đã click lại link 5 lần vẫn chưa chạy → TIMEOUT
+[13:07:03] [INFO] [Dummy-4] [Phó Bản] 🔎 Đã dừng chạy (status=TIMEOUT) — xác minh NPC cổng trước khi click
+[13:07:03] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:07:03] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:07:04] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:07:04] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:07:06] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:07:06] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:07:06] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:07:06] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:07:08] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:07:08] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:07:08] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:07:09] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:07:11] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:07:11] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:07:11] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:07:11] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:07:13] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '””_ PHÓ BẢN-MỘ nIINB'
+[13:07:13] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '””_ PHÓ BẢN-MỘ nIINB' (Best: HOANGLONGDONG - 0.54)
+[13:07:14] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:07:14] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:07:16] [ERROR] [Dummy-4] [Phó Bản] ⛔ Chưa xác nhận đúng NPC cổng (160,26 + icon '...') — KHÔNG click NPC/map, dừng để tránh bấm mù
+[13:07:16] [ERROR] [Dummy-4] ⛔ Chưa vào được Phó Bản Mộ Dung (GATE_NOT_REACHED) — không bấm mù
+[13:07:16] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_707C6 nhả lượt
+[13:07:16] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:07:16] [INFO] [Dummy-9] [PoolTrip] ✅ PC_B07EE được lượt giao dịch
+[13:07:18] [INFO] [Dummy-4] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[13:07:18] [INFO] [Dummy-4] 🏯 Bãi train nằm trong Phó Bản Mộ Dung — link chat không tự chạy, vào cổng theo luật teleport (@GOTO_15_160_26)
+[13:07:18] [WARNING] [Dummy-4] [Phó Bản] 🏯 Bắt đầu luồng 12 bước cho [Phó Bản Mộ Dung]. Train spot: @GOTO_1500_64_73
+[13:07:30] [INFO] [Dummy-4] [Phó Bản] 🏃 Chạy tới NPC cổng — Stuck Detection (threshold=2)...
+[13:07:30] [INFO] [Dummy-4] [Arrival] ⏳ Chờ 4s khởi động sau khi click link rồi mới bắt đầu poll...
+[13:07:31] [ERROR] [Dummy-4] ⛔ Chưa vào được Phó Bản Mộ Dung (STOPPED) — không bấm mù
+[13:07:31] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_B07EE nhả lượt
+[13:07:31] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:07:31] [WARNING] [Dummy-4] ⏹ Kết thúc luồng auto
+[13:07:31] [INFO] [Dummy-10] [PoolTrip] ✅ PC_17080E được lượt giao dịch
+[13:07:31] [INFO] [Dummy-10] [PoolTrip] 🔓 PC_17080E nhả lượt
+[13:07:59] [INFO] [Dummy-4] ▶ BẮT ĐẦU [full] — PC_302E4 (hwnd=0x302E4, 1280x720 tuyệt đối)
+[13:07:59] [INFO] [Dummy-4] 👑 Trưởng không train — không bật quét P5/P6
+[13:07:59] [INFO] [Dummy-4] 👑 NHÓM TRƯỞNG — KHÔNG TRAIN (đứng Đại Lý chờ phụ)
+[13:07:59] [INFO] [Dummy-4] 🚀 P1 — Đội Ngũ → Quân Đoàn → [Xác nhận nếu chưa có] → [X]
+[13:07:59] [INFO] [Dummy-4] ✅ Đã ở tab Đội Ngũ
+[13:08:00] [INFO] [Dummy-4] 🔎 UI trước kim cương (log-only): panel=True tab=DOI_NGU vàng=0.06 đen=0.68 kim_cương=True → sẽ BẤM
+[13:08:00] [INFO] [Dummy-4] [Inject] Đã hook GetCursorPos vào game PID=12272
+[13:08:01] [INFO] [Dummy-4] 🔎 Quân Đoàn: đỏ=0.00 be=1.00 → CASE_2_DIRECT
+[13:08:01] [INFO] [Dummy-4] 🏰 Đã có quân đoàn — cửa sổ mở thẳng
+[13:08:01] [INFO] [Dummy-4] ✔ P1 hoàn tất
+[13:08:01] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[13:08:48] [INFO] [Dummy-6] [PoolTrip] ✅ PC_307D4 được lượt giao dịch
+[13:08:49] [INFO] [Dummy-7] [PoolTrip] PC_407D0 chờ lượt (#1) — PC_307D4 đang giao dịch
+[13:08:49] [INFO] [Dummy-4] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[13:08:49] [INFO] [Dummy-4] 🏯 Bãi train nằm trong Phó Bản Mộ Dung — link chat không tự chạy, vào cổng theo luật teleport (@GOTO_15_160_26)
+[13:08:49] [WARNING] [Dummy-4] [Phó Bản] 🏯 Bắt đầu luồng 12 bước cho [Phó Bản Mộ Dung]. Train spot: @GOTO_1500_68_75
+[13:08:50] [INFO] [Dummy-8] [PoolTrip] PC_707C6 chờ lượt (#2) — PC_307D4 đang giao dịch
+[13:08:50] [INFO] [Dummy-9] [PoolTrip] PC_B07EE chờ lượt (#3) — PC_307D4 đang giao dịch
+[13:08:51] [INFO] [Dummy-10] [PoolTrip] PC_17080E chờ lượt (#4) — PC_307D4 đang giao dịch
+[13:09:01] [INFO] [Dummy-4] 📑 Bấm tab chat 'Đoàn' (lần 1)
+[13:09:02] [INFO] [Dummy-4] [Phó Bản] 🏃 Chạy tới NPC cổng — Stuck Detection (threshold=2)...
+[13:09:02] [INFO] [Dummy-4] [Arrival] ⏳ Chờ 4s khởi động sau khi click link rồi mới bắt đầu poll...
+[13:09:05] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:05] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:06] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:06] [INFO] [Dummy-4] [Arrival] Poll #1: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:09:08] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:08] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:08] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:08] [INFO] [Dummy-4] [Arrival] Poll #2: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:09:11] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:11] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:11] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:11] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (1/5), chờ 4s khởi động
+[13:09:17] [INFO] [Dummy-4] [Arrival] Poll #3: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:09:19] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:19] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:20] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:20] [INFO] [Dummy-4] [Arrival] Poll #4: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:09:23] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:23] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:23] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:23] [INFO] [Dummy-4] [Arrival] Poll #5: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:09:26] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:26] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:27] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:27] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (2/5), chờ 4s khởi động
+[13:09:32] [INFO] [Dummy-4] [Arrival] Poll #6: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:09:35] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:35] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:35] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:35] [INFO] [Dummy-4] [Arrival] Poll #7: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:09:37] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:37] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:38] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:38] [INFO] [Dummy-4] [Arrival] Poll #8: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:09:40] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:40] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:41] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:41] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (3/5), chờ 4s khởi động
+[13:09:46] [INFO] [Dummy-4] [Arrival] Poll #9: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:09:48] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:48] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:49] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:49] [INFO] [Dummy-4] [Arrival] Poll #10: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:09:52] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:52] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:52] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:52] [INFO] [Dummy-4] [Arrival] Poll #11: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:09:55] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:09:55] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:09:56] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:09:56] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (4/5), chờ 4s khởi động
+[13:10:00] [INFO] [Dummy-4] [Arrival] Poll #12: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:10:03] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:03] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:04] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:04] [INFO] [Dummy-4] [Arrival] Poll #13: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:10:06] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:06] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:07] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:07] [INFO] [Dummy-4] [Arrival] Poll #14: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:10:09] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:09] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:10] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:10] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (5/5), chờ 4s khởi động
+[13:10:14] [INFO] [Dummy-4] [Arrival] Poll #15: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:10:16] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:16] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:17] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:17] [INFO] [Dummy-4] [Arrival] Poll #16: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:10:19] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:19] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:19] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:19] [INFO] [Dummy-4] [Arrival] Poll #17: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:10:22] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:22] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:23] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:23] [WARNING] [Dummy-4] [Arrival] ❌ Đứng yên tại (131, 26) — đã click lại link 5 lần vẫn chưa chạy → TIMEOUT
+[13:10:23] [INFO] [Dummy-4] [Phó Bản] 🔎 Đã dừng chạy (status=TIMEOUT) — xác minh NPC cổng trước khi click
+[13:10:23] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:23] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:24] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:24] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:10:26] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:26] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:27] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:27] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:10:29] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:29] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:29] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:29] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:10:31] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:31] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:32] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:32] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:10:34] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:34] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:34] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:34] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:10:35] [ERROR] [Dummy-4] [Phó Bản] ⛔ Chưa xác nhận đúng NPC cổng (160,26 + icon '...') — KHÔNG click NPC/map, dừng để tránh bấm mù
+[13:10:35] [ERROR] [Dummy-4] ⛔ Chưa vào được Phó Bản Mộ Dung (GATE_NOT_REACHED) — không bấm mù
+[13:10:35] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_307D4 nhả lượt
+[13:10:35] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:10:36] [INFO] [Dummy-7] [PoolTrip] ✅ PC_407D0 được lượt giao dịch
+[13:10:37] [INFO] [Dummy-4] 📦 Phụ PC_407D0 xin giao dịch — trưởng đi tới bãi
+[13:10:37] [INFO] [Dummy-4] 🏯 Bãi train nằm trong Phó Bản Mộ Dung — link chat không tự chạy, vào cổng theo luật teleport (@GOTO_15_160_26)
+[13:10:37] [WARNING] [Dummy-4] [Phó Bản] 🏯 Bắt đầu luồng 12 bước cho [Phó Bản Mộ Dung]. Train spot: @GOTO_1500_67_68
+[13:10:48] [INFO] [Dummy-4] 📑 Tab chat đang ở 'Đoàn'
+[13:10:48] [INFO] [Dummy-4] [Phó Bản] 🏃 Chạy tới NPC cổng — Stuck Detection (threshold=2)...
+[13:10:48] [INFO] [Dummy-4] [Arrival] ⏳ Chờ 4s khởi động sau khi click link rồi mới bắt đầu poll...
+[13:10:52] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:52] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:52] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:52] [INFO] [Dummy-4] [Arrival] Poll #1: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:10:55] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:55] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:10:56] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:10:56] [INFO] [Dummy-4] [Arrival] Poll #2: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:10:59] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:10:59] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:00] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:00] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (1/5), chờ 4s khởi động
+[13:11:03] [INFO] [Dummy-4] [Arrival] Poll #3: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:11:06] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:06] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:07] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:07] [INFO] [Dummy-4] [Arrival] Poll #4: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:11:09] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:09] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:10] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:10] [INFO] [Dummy-4] [Arrival] Poll #5: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:11:13] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:13] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:13] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:13] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (2/5), chờ 4s khởi động
+[13:11:17] [INFO] [Dummy-4] [Arrival] Poll #6: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:11:20] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:20] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:21] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:21] [INFO] [Dummy-4] [Arrival] Poll #7: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:11:23] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:23] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:24] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:24] [INFO] [Dummy-4] [Arrival] Poll #8: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:11:26] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:26] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:26] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:26] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (3/5), chờ 4s khởi động
+[13:11:29] [INFO] [Dummy-4] [Arrival] Poll #9: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:11:31] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:31] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:32] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:32] [INFO] [Dummy-4] [Arrival] Poll #10: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:11:35] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:35] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:35] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:35] [INFO] [Dummy-4] [Arrival] Poll #11: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:11:38] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:38] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:38] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:38] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (4/5), chờ 4s khởi động
+[13:11:43] [INFO] [Dummy-4] [Arrival] Poll #12: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:11:46] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:46] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:46] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:46] [INFO] [Dummy-4] [Arrival] Poll #13: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:11:49] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:49] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:50] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:50] [INFO] [Dummy-4] [Arrival] Poll #14: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:11:53] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:11:53] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:11:53] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:11:53] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (131, 26) (chưa chạy khỏi chỗ click) → click lại link (632, 700) (5/5), chờ 4s khởi động
+[13:11:59] [INFO] [Dummy-4] [Arrival] Poll #15: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:12:02] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:12:02] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:12:02] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:12:02] [INFO] [Dummy-4] [Arrival] Poll #16: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:12:05] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:12:05] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:12:05] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:12:05] [INFO] [Dummy-4] [Arrival] Poll #17: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(1/2)
+[13:12:08] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:12:08] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:12:09] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:12:09] [WARNING] [Dummy-4] [Arrival] ❌ Đứng yên tại (131, 26) — đã click lại link 5 lần vẫn chưa chạy → TIMEOUT
+[13:12:09] [INFO] [Dummy-4] [Phó Bản] 🔎 Đã dừng chạy (status=TIMEOUT) — xác minh NPC cổng trước khi click
+[13:12:09] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:12:09] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:12:10] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:12:10] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:12:11] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:12:11] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:12:12] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:12:12] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:12:14] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:12:14] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:12:15] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:12:15] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:12:17] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:12:17] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:12:17] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:12:17] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:12:20] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:12:20] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:12:21] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:12:21] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (131,26) lệch (29,0), icon=không
+[13:12:22] [ERROR] [Dummy-4] [Phó Bản] ⛔ Chưa xác nhận đúng NPC cổng (160,26 + icon '...') — KHÔNG click NPC/map, dừng để tránh bấm mù
+[13:12:22] [ERROR] [Dummy-4] ⛔ Chưa vào được Phó Bản Mộ Dung (GATE_NOT_REACHED) — không bấm mù
+[13:12:22] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_407D0 nhả lượt
+[13:12:22] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:12:22] [INFO] [Dummy-8] [PoolTrip] ✅ PC_707C6 được lượt giao dịch
+[13:12:24] [INFO] [Dummy-4] 📦 Phụ PC_707C6 xin giao dịch — trưởng đi tới bãi
+[13:12:24] [INFO] [Dummy-4] 🏯 Bãi train nằm trong Phó Bản Mộ Dung — link chat không tự chạy, vào cổng theo luật teleport (@GOTO_15_160_26)
+[13:12:24] [WARNING] [Dummy-4] [Phó Bản] 🏯 Bắt đầu luồng 12 bước cho [Phó Bản Mộ Dung]. Train spot: @GOTO_1500_67_61
+[13:12:34] [INFO] [Dummy-4] 📑 Tab chat đang ở 'Đoàn'
+[13:12:34] [INFO] [Dummy-4] [Phó Bản] 🏃 Chạy tới NPC cổng — Stuck Detection (threshold=2)...
+[13:12:34] [INFO] [Dummy-4] [Arrival] ⏳ Chờ 4s khởi động sau khi click link rồi mới bắt đầu poll...
+[13:12:38] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:12:38] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:12:38] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(131.26)'
+[13:12:38] [INFO] [Dummy-4] [Arrival] Poll #1: Map='PHOBAMMONUNE' (131,26) | BÌNH_THƯỜNG(0/2)
+[13:12:40] [ERROR] [Dummy-4] ⛔ Chưa vào được Phó Bản Mộ Dung (STOPPED) — không bấm mù
+[13:12:40] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_707C6 nhả lượt
+[13:12:40] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:12:40] [WARNING] [Dummy-4] ⏹ Kết thúc luồng auto
+[13:12:41] [INFO] [Dummy-10] [PoolTrip] ✅ PC_17080E được lượt giao dịch
+[13:12:41] [INFO] [Dummy-10] [PoolTrip] 🔓 PC_17080E nhả lượt
+[13:13:27] [INFO] [Dummy-4] ▶ BẮT ĐẦU [full] — PC_302E4 (hwnd=0x302E4, 1280x720 tuyệt đối)
+[13:13:27] [INFO] [Dummy-4] 👑 Trưởng không train — không bật quét P5/P6
+[13:13:27] [INFO] [Dummy-4] 👑 NHÓM TRƯỞNG — KHÔNG TRAIN (đứng Đại Lý chờ phụ)
+[13:13:27] [INFO] [Dummy-4] 🚀 P1 — Đội Ngũ → Quân Đoàn → [Xác nhận nếu chưa có] → [X]
+[13:13:27] [INFO] [Dummy-4] ✅ Đã ở tab Đội Ngũ
+[13:13:28] [INFO] [Dummy-4] 🔎 UI trước kim cương (log-only): panel=True tab=DOI_NGU vàng=0.06 đen=0.68 kim_cương=True → sẽ BẤM
+[13:13:29] [INFO] [Dummy-4] [Inject] Đã hook GetCursorPos vào game PID=12272
+[13:13:30] [INFO] [Dummy-4] 🔎 Quân Đoàn: đỏ=0.00 be=1.00 → CASE_2_DIRECT
+[13:13:30] [INFO] [Dummy-4] 🏰 Đã có quân đoàn — cửa sổ mở thẳng
+[13:13:30] [INFO] [Dummy-4] ✔ P1 hoàn tất
+[13:13:30] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[13:14:27] [WARNING] [Dummy-4] ⏹ Kết thúc luồng auto
+[13:15:31] [INFO] [Dummy-13] [PoolTrip] ✅ PC_307D4 được lượt giao dịch
+[13:15:32] [INFO] [Dummy-14] [PoolTrip] PC_407D0 chờ lượt (#1) — PC_307D4 đang giao dịch
+[13:15:32] [INFO] [Dummy-15] [PoolTrip] PC_707C6 chờ lượt (#2) — PC_307D4 đang giao dịch
+[13:15:33] [INFO] [Dummy-16] [PoolTrip] PC_B07EE chờ lượt (#3) — PC_307D4 đang giao dịch
+[13:15:34] [INFO] [Dummy-17] [PoolTrip] PC_17080E chờ lượt (#4) — PC_307D4 đang giao dịch
+[13:17:16] [INFO] [Dummy-11] [PoolTrip] 🔓 PC_307D4 nhả lượt
+[13:17:16] [INFO] [Dummy-14] [PoolTrip] ✅ PC_407D0 được lượt giao dịch
+[13:19:08] [INFO] [Dummy-11] [PoolTrip] 🔓 PC_407D0 nhả lượt
+[13:19:08] [INFO] [Dummy-15] [PoolTrip] ✅ PC_707C6 được lượt giao dịch
+[13:20:58] [INFO] [Dummy-11] [PoolTrip] 🔓 PC_707C6 nhả lượt
+[13:20:58] [INFO] [Dummy-16] [PoolTrip] ✅ PC_B07EE được lượt giao dịch
+[13:21:40] [INFO] [Dummy-16] [PoolTrip] 🔓 PC_B07EE nhả lượt
+[13:21:40] [INFO] [Dummy-17] [PoolTrip] ✅ PC_17080E được lượt giao dịch
+[13:21:40] [INFO] [Dummy-17] [PoolTrip] 🔓 PC_17080E nhả lượt
+[13:23:38] [INFO] [Dummy-4] ▶ BẮT ĐẦU [full] — PC_302E4 (hwnd=0x302E4, 1280x720 tuyệt đối)
+[13:23:38] [INFO] [Dummy-4] 👑 Trưởng không train — không bật quét P5/P6
+[13:23:38] [INFO] [Dummy-4] 👑 NHÓM TRƯỞNG — KHÔNG TRAIN (đứng Đại Lý chờ phụ)
+[13:23:38] [INFO] [Dummy-4] 🚀 P1 — Đội Ngũ → Quân Đoàn → [Xác nhận nếu chưa có] → [X]
+[13:23:38] [WARNING] [Dummy-4] ⚠️ Không nhận diện được panel trái đang mở hay thu gọn — giữ nguyên
+[13:23:38] [INFO] [Dummy-4] [Inject] Đã hook GetCursorPos vào game PID=12272
+[13:23:40] [INFO] [Dummy-4] 🔎 UI trước kim cương (log-only): panel=True tab=DOI_NGU vàng=0.07 đen=0.22 kim_cương=True → sẽ BẤM
+[13:23:41] [INFO] [Dummy-4] 🔎 Quân Đoàn: đỏ=0.00 be=1.00 → CASE_2_DIRECT
+[13:23:41] [INFO] [Dummy-4] 🏰 Đã có quân đoàn — cửa sổ mở thẳng
+[13:23:41] [INFO] [Dummy-4] ✔ P1 hoàn tất
+[13:23:41] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[13:24:45] [INFO] [Dummy-9] [PoolTrip] ✅ PC_B07EE được lượt giao dịch
+[13:24:45] [INFO] [Dummy-4] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[13:24:45] [INFO] [Dummy-4] 🏯 Bãi train nằm trong Phó Bản Mộ Dung — link chat không tự chạy, vào cổng theo luật teleport (@GOTO_15_160_26)
+[13:24:45] [WARNING] [Dummy-4] [Phó Bản] 🏯 Bắt đầu luồng 12 bước cho [Phó Bản Mộ Dung]. Train spot: @GOTO_1500_64_73
+[13:24:46] [INFO] [Dummy-8] [PoolTrip] PC_707C6 chờ lượt (#1) — PC_B07EE đang giao dịch
+[13:24:46] [INFO] [Dummy-7] [PoolTrip] PC_407D0 chờ lượt (#2) — PC_B07EE đang giao dịch
+[13:24:46] [INFO] [Dummy-6] [PoolTrip] PC_307D4 chờ lượt (#3) — PC_B07EE đang giao dịch
+[13:24:48] [INFO] [Dummy-10] [PoolTrip] PC_17080E chờ lượt (#4) — PC_B07EE đang giao dịch
+[13:24:58] [INFO] [Dummy-4] 📑 Tab chat đang ở 'Đoàn'
+[13:24:58] [INFO] [Dummy-4] [Phó Bản] 🏃 Chạy tới NPC cổng — Stuck Detection (threshold=2)...
+[13:24:58] [INFO] [Dummy-4] [Arrival] ⏳ Chờ 4s khởi động sau khi click link rồi mới bắt đầu poll...
+[13:25:03] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '“k MỘÔDUNG'
+[13:25:03] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '“k MỘÔDUNG' (Best: CAOXUONG - 0.50)
+[13:25:03] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(86.27)'
+[13:25:03] [INFO] [Dummy-4] [Arrival] Poll #1: Map='KMOODUNG' (86,27) | BÌNH_THƯỜNG(0/2)
+[13:25:06] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '“k MỘÔDUNG'
+[13:25:06] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '“k MỘÔDUNG' (Best: CAOXUONG - 0.50)
+[13:25:07] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(11527)'
+[13:25:07] [INFO] [Dummy-4] [Arrival] Poll #2: Map='KMOODUNG' (115,27) | BÌNH_THƯỜNG(0/2)
+[13:25:10] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '“k MỘÔDUNG'
+[13:25:10] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '“k MỘÔDUNG' (Best: CAOXUONG - 0.50)
+[13:25:10] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(14425'
+[13:25:10] [INFO] [Dummy-4] [Arrival] Poll #3: Map='KMOODUNG' (144,25) | BÌNH_THƯỜNG(0/2)
+[13:25:14] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '“k MỘÔDUNG'
+[13:25:14] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '“k MỘÔDUNG' (Best: CAOXUONG - 0.50)
+[13:25:15] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(160.26)'
+[13:25:15] [INFO] [Dummy-4] [Arrival] Poll #4: Map='KMOODUNG' (160,26) | BÌNH_THƯỜNG(0/2)
+[13:25:17] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '“k MỘÔDUNG'
+[13:25:17] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '“k MỘÔDUNG' (Best: CAOXUONG - 0.50)
+[13:25:18] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(160.26)'
+[13:25:18] [INFO] [Dummy-4] [Arrival] Poll #5: Map='KMOODUNG' (160,26) | BÌNH_THƯỜNG(1/2)
+[13:25:21] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '“k MỘÔDUNG'
+[13:25:21] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '“k MỘÔDUNG' (Best: CAOXUONG - 0.50)
+[13:25:21] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(160.26)'
+[13:25:21] [WARNING] [Dummy-4] [Arrival] ⚠️ Đứng yên tại (160, 26) → Đã đến bãi!
+[13:25:21] [INFO] [Dummy-4] [Phó Bản] 🔎 Đã dừng chạy (status=ARRIVED) — xác minh NPC cổng trước khi click
+[13:25:22] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '“k MỘÔDUNG'
+[13:25:22] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '“k MỘÔDUNG' (Best: CAOXUONG - 0.50)
+[13:25:23] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(160.26)'
+[13:25:23] [INFO] [Dummy-4] [Phó Bản] ⏳ Chưa xác nhận NPC cổng — HUD (160,26) lệch (0,0), icon=không
+[13:25:25] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '“k MỘÔDUNG'
+[13:25:25] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '“k MỘÔDUNG' (Best: CAOXUONG - 0.50)
+[13:25:25] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(160.26)'
+[13:25:25] [WARNING] [Dummy-4] [Phó Bản] ✅ Xác nhận đúng NPC cổng: HUD (160,26) ≈ (160,26) + icon '...'
+[13:25:44] [INFO] [Dummy-4] 📑 Tab chat đang ở 'Đoàn'
+[13:25:44] [WARNING] [Dummy-4] [Phó Bản] 🎯 Toạ độ bãi đích: (64,73) — chỉ chốt ARRIVED khi tới đúng toạ độ
+[13:25:44] [INFO] [Dummy-4] [Phó Bản] 🏃 Chạy tới bãi train — Stuck Detection (threshold=2, no timeout)...
+[13:25:44] [INFO] [Dummy-4] [Arrival] ⏳ Chờ 4s khởi động sau khi click link rồi mới bắt đầu poll...
+[13:25:49] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:25:49] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:25:50] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(121.28)'
+[13:25:50] [INFO] [Dummy-4] [Arrival] Poll #1: Map='PHOBAMMONUNE' (121,28) | BÌNH_THƯỜNG(0/2)
+[13:25:53] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:25:53] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:25:53] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(100,89'
+[13:25:53] [INFO] [Dummy-4] [Arrival] Poll #2: Map='PHOBAMMONUNE' (100,89) | BÌNH_THƯỜNG(0/2)
+[13:25:56] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:25:56] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:25:57] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(73.29)'
+[13:25:57] [INFO] [Dummy-4] [Arrival] Poll #3: Map='PHOBAMMONUNE' (73,29) | BÌNH_THƯỜNG(0/2)
+[13:26:00] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:26:00] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:26:01] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(66,58)'
+[13:26:01] [INFO] [Dummy-4] [Arrival] Poll #4: Map='PHOBAMMONUNE' (66,58) | BÌNH_THƯỜNG(0/2)
+[13:26:04] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '”” PHÓ BẢM-MÔ ñUNE'
+[13:26:04] [WARNING] [Dummy-4] [Fuzzy Match] Không tìm thấy Map nào khớp với '”” PHÓ BẢM-MÔ ñUNE' (Best: HOADIEMSON - 0.55)
+[13:26:05] [INFO] [Dummy-4] [OCR Coord] Đọc thô: '(64.73)'
+[13:26:05] [WARNING] [Dummy-4] [Arrival] 🎯 CASE 3: TRÙNG KHỚP 100% TỌA ĐỘ ĐÍCH (64,73) tại Map 'PHOBAMMONUNE' → ĐÃ ĐẾN BÃI TRAIN!
+[13:26:05] [WARNING] [Dummy-4] [Phó Bản] ✅ Đã đến vị trí train trong Phó Bản Mộ Dung!
+[13:26:05] [WARNING] [Dummy-4] [Phó Bản] ℹ️ Bỏ bước bật auto sau khi tới bãi (trưởng chỉ nhận đồ)
+[13:26:05] [INFO] [Dummy-4] ✅ Đã về bãi trong Phó Bản Mộ Dung
+[13:26:05] [INFO] [Dummy-4] ✅ Trưởng đã vào bãi phụ trong Phó Bản — báo phụ dừng train
+[13:26:15] [INFO] [Dummy-4] ✔ Xác nhận giao dịch (score=1.00)
+[13:26:41] [INFO] [Dummy-4] 🔒 Bấm Khóa
+[13:26:42] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:26:44] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:26:46] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:26:47] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:26:49] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:26:51] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:26:52] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:26:54] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:26:56] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:26:57] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:26:59] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:01] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:02] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:04] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:06] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:07] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:09] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:11] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:12] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:14] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:16] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:17] [INFO] [Dummy-4] 🤝 Bấm Giao dịch
+[13:27:18] [WARNING] [Dummy-4] ⚠️ Cửa sổ giao dịch không đóng — đóng tay
+[13:27:19] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_B07EE nhả lượt
+[13:27:19] [WARNING] [Dummy-4] ⏹ Kết thúc luồng auto
+[13:27:19] [INFO] [Dummy-8] [PoolTrip] ✅ PC_707C6 được lượt giao dịch
+[13:27:19] [INFO] [Dummy-8] [PoolTrip] 🔓 PC_707C6 nhả lượt

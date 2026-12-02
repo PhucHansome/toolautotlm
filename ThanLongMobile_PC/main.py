@@ -74,6 +74,31 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(f"{APP_TITLE} v{APP_VERSION} (PC)")
 
+    # ── 0. Kiểm tra toàn vẹn gói build (chỉ chạy khi đã đóng gói) ──
+    from integrity_check import verify_integrity, format_error
+    integ = verify_integrity()
+    if integ.get('skipped'):
+        logging.info("[Main] chạy từ source — bỏ qua integrity check")
+    elif not integ.get('ok'):
+        logging.error(f"[Main] INTEGRITY FAIL — {integ.get('reason')} | "
+                      f"bad={integ.get('bad_files')}")
+        from PyQt5.QtWidgets import QMessageBox
+        box = QMessageBox()
+        box.setIcon(QMessageBox.Critical)
+        box.setWindowTitle("⛔ Tool bị chỉnh sửa")
+        box.setText("KHÔNG THỂ KHỞI CHẠY TOOL")
+        box.setInformativeText(
+            "Bộ file cài đặt đã bị thay đổi hoặc hỏng.\n"
+            "Vui lòng tải lại bản phát hành mới nhất.\n\n"
+            + format_error(integ))
+        box.setWindowFlag(Qt.WindowStaysOnTopHint, True)
+        box.addButton("Thoát Tool", QMessageBox.RejectRole)
+        box.exec_()
+        sys.exit(1)
+    else:
+        logging.info(f"[Main] integrity OK — build_id={integ.get('build_id')} "
+                     f"v{integ.get('version')}")
+
     # ── 1. Check version bắt buộc update ──
     import webbrowser
     from PyQt5.QtWidgets import QMessageBox, QDialog
@@ -115,6 +140,22 @@ def main():
     logging.info(f"[Main] login OK — user='{username}' role='{role}' "
                  f"is_admin={is_admin} end_date={end_date} "
                  f"days_left={days_left}")
+
+    # ── 2b. Báo build_id (Pha A: chỉ ghi log server, không chặn) ──
+    if integ.get('build_id'):
+        import threading
+        from api_client import report_build
+        threading.Thread(
+            target=report_build,
+            args=(username, integ.get('build_id'), APP_VERSION),
+            daemon=True,
+        ).start()
+
+    # ── 2c. Dọn ảnh chẩn đoán còn sót từ phiên trước ──
+    # Chỉ xoá debug_*.png + pool_trade_*_fail.png; giữ trade_test/ và
+    # debug_money_wallet.png (hậu kiểm ví).
+    from tlapp.team.kernel import cleanup_startup_screenshots
+    cleanup_startup_screenshots()
 
     # ── 3. Mở tool ──
     from gui import MainWindow

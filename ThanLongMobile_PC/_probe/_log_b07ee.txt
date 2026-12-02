@@ -1,0 +1,81 @@
+137
+[11:56:24] [INFO] [Dummy-16] [PoolTrip] PC_B07EE chờ lượt (#1) — PC_17080E đang giao dịch
+[11:58:39] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[11:59:03] [INFO] [Dummy-275] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[11:59:38] [INFO] [Dummy-275] [PoolTrip] PC_B07EE chờ lượt (#1) — PC_17080E đang giao dịch
+[12:01:47] [INFO] [MainThread] [Active] hiển thị 0xB07EE
+[12:04:40] [INFO] [Dummy-275] [PoolTrip] ✅ PC_B07EE được lượt giao dịch
+[12:07:18] [INFO] [Dummy-270] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[12:09:40] [INFO] [Dummy-275] [PoolTrip] 🔓 PC_B07EE nhả lượt
+[12:16:34] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[12:16:44] [INFO] [MainThread] [Scan] 7 cửa sổ game: 0x302E4, 0x307D4, 0x407D0, 0x707C6, 0xB07EE, 0xE029E, 0x17080E
+[12:16:44] [INFO] [MainThread] [PC] Gắn cửa sổ: 'NhânVật131 - Thần Long Mobile' (0xB07EE) 1280x720 | registry=(1280, 720) | child=0x0 | click=background
+[12:17:23] [INFO] [Dummy-9] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[12:17:27] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[12:18:00] [INFO] [MainThread] [Active] hiển thị 0xB07EE
+[12:18:09] [INFO] [MainThread] [Active] hiển thị 0xB07EE
+[12:18:32] [INFO] [Dummy-16] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[12:19:11] [INFO] [Dummy-16] [PoolTrip] PC_B07EE chờ lượt (#1) — PC_17080E đang giao dịch
+[12:19:49] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[12:20:23] [INFO] [Dummy-186] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[12:20:49] [INFO] [Dummy-186] [PoolTrip] PC_B07EE chờ lượt (#3) — PC_307D4 đang giao dịch
+[12:31:32] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[12:31:37] [INFO] [MainThread] [Scan] 7 cửa sổ game: 0x302E4, 0x307D4, 0x407D0, 0x707C6, 0xB07EE, 0xE029E, 0x17080E
+[12:31:37] [INFO] [MainThread] [PC] Gắn cửa sổ: 'NhânVật131 - Thần Long Mobile' (0xB07EE) 1280x720 | registry=(1280, 720) | child=0x0 | click=background
+[12:32:30] [INFO] [Dummy-9] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[12:33:25] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[12:33:55] [INFO] [Dummy-16] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[12:34:23] [INFO] [Dummy-16] [PoolTrip] PC_B07EE chờ lượt (#2) — PC_307D4 đang giao dịch
+[12:41:34] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[12:42:00] [INFO] [MainThread] [Scan] 7 cửa sổ game: 0x302E4, 0x307D4, 0x407D0, 0x707C6, 0xB07EE, 0xE029E, 0x17080E
+[12:42:00] [INFO] [MainThread] [PC] Gắn cửa sổ: 'NhânVật131 - Thần Long Mobile' (0xB07EE) 1280x720 | registry=(1280, 720) | child=0x0 | click=background
+[12:42:34] [INFO] [Dummy-9] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[12:43:01] [INFO] [Dummy-9] [PoolTrip] PC_B07EE chờ lượt (#3) — PC_307D4 đang giao dịch
+[12:43:06] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[12:43:45] [INFO] [Dummy-25] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[12:44:12] [INFO] [Dummy-25] [PoolTrip] PC_B07EE chờ lượt (#3) — PC_307D4 đang giao dịch
+[12:50:38] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[12:50:44] [INFO] [MainThread] [Scan] 7 cửa sổ game: 0x302E4, 0x307D4, 0x407D0, 0x707C6, 0xB07EE, 0xE029E, 0x17080E
+[12:50:44] [INFO] [MainThread] [PC] Gắn cửa sổ: 'NhânVật131 - Thần Long Mobile' (0xB07EE) 1280x720 | registry=(1280, 720) | child=0x0 | click=background
+[12:51:47] [INFO] [Dummy-9] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[12:52:12] [INFO] [Dummy-9] [PoolTrip] PC_B07EE chờ lượt (#3) — PC_307D4 đang giao dịch
+[12:57:14] [INFO] [Dummy-9] [PoolTrip] ✅ PC_B07EE được lượt giao dịch
+[12:57:16] [INFO] [Dummy-4] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[12:59:01] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_B07EE nhả lượt
+[13:00:39] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[13:00:45] [INFO] [MainThread] [Scan] 7 cửa sổ game: 0x302E4, 0x307D4, 0x407D0, 0x707C6, 0xB07EE, 0xE029E, 0x17080E
+[13:00:45] [INFO] [MainThread] [PC] Gắn cửa sổ: 'NhânVật131 - Thần Long Mobile' (0xB07EE) 1280x720 | registry=(1280, 720) | child=0x0 | click=background
+[13:01:25] [INFO] [Dummy-9] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[13:01:56] [INFO] [Dummy-9] [PoolTrip] PC_B07EE chờ lượt (#3) — PC_307D4 đang giao dịch
+[13:07:16] [INFO] [Dummy-9] [PoolTrip] ✅ PC_B07EE được lượt giao dịch
+[13:07:18] [INFO] [Dummy-4] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[13:07:31] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_B07EE nhả lượt
+[13:07:32] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[13:07:39] [INFO] [MainThread] [Scan] 7 cửa sổ game: 0x302E4, 0x307D4, 0x407D0, 0x707C6, 0xB07EE, 0xE029E, 0x17080E
+[13:07:39] [INFO] [MainThread] [PC] Gắn cửa sổ: 'NhânVật131 - Thần Long Mobile' (0xB07EE) 1280x720 | registry=(1280, 720) | child=0x0 | click=background
+[13:08:19] [INFO] [Dummy-9] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[13:08:50] [INFO] [Dummy-9] [PoolTrip] PC_B07EE chờ lượt (#3) — PC_307D4 đang giao dịch
+[13:12:41] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[13:12:53] [INFO] [MainThread] [Scan] 7 cửa sổ game: 0x302E4, 0x307D4, 0x407D0, 0x707C6, 0xB07EE, 0xE029E, 0x17080E
+[13:12:53] [INFO] [MainThread] [PC] Gắn cửa sổ: 'NhânVật131 - Thần Long Mobile' (0xB07EE) 1280x720 | registry=(1280, 720) | child=0x0 | click=background
+[13:13:13] [INFO] [MainThread] [Scan] 7 cửa sổ game: 0x302E4, 0x307D4, 0x407D0, 0x707C6, 0xB07EE, 0xE029E, 0x17080E
+[13:13:13] [INFO] [MainThread] [PC] Gắn cửa sổ: 'NhânVật131 - Thần Long Mobile' (0xB07EE) 1280x720 | registry=(1280, 720) | child=0x0 | click=background
+[13:13:47] [INFO] [Dummy-9] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[13:14:28] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[13:14:56] [INFO] [Dummy-16] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[13:15:33] [INFO] [Dummy-16] [PoolTrip] PC_B07EE chờ lượt (#3) — PC_307D4 đang giao dịch
+[13:20:58] [INFO] [Dummy-16] [PoolTrip] ✅ PC_B07EE được lượt giao dịch
+[13:21:00] [INFO] [Dummy-11] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[13:21:40] [INFO] [Dummy-16] [PoolTrip] 🔓 PC_B07EE nhả lượt
+[13:21:40] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ
+[13:23:26] [INFO] [MainThread] [Scan] 7 cửa sổ game: 0x302E4, 0x307D4, 0x407D0, 0x707C6, 0xB07EE, 0xE029E, 0x17080E
+[13:23:26] [INFO] [MainThread] [PC] Gắn cửa sổ: 'NhânVật131 - Thần Long Mobile' (0xB07EE) 1280x720 | registry=(1280, 720) | child=0x0 | click=background
+[13:23:58] [INFO] [Dummy-9] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[13:24:45] [INFO] [Dummy-9] [PoolTrip] ✅ PC_B07EE được lượt giao dịch
+[13:24:45] [INFO] [Dummy-4] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[13:24:46] [INFO] [Dummy-8] [PoolTrip] PC_707C6 chờ lượt (#1) — PC_B07EE đang giao dịch
+[13:24:46] [INFO] [Dummy-7] [PoolTrip] PC_407D0 chờ lượt (#2) — PC_B07EE đang giao dịch
+[13:24:46] [INFO] [Dummy-6] [PoolTrip] PC_307D4 chờ lượt (#3) — PC_B07EE đang giao dịch
+[13:24:48] [INFO] [Dummy-10] [PoolTrip] PC_17080E chờ lượt (#4) — PC_B07EE đang giao dịch
+[13:27:19] [INFO] [Dummy-4] [PoolTrip] 🔓 PC_B07EE nhả lượt
+[13:27:19] [INFO] [MainThread] [Money] tổng kết 0xB07EE: 0 vàng / 0 chu kỳ

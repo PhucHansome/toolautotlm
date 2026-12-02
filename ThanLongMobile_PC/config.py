@@ -3,8 +3,8 @@ Module Cấu Hình & Tọa Độ Game Thần Long Mobile
 Tọa độ được đo đạc chính xác trên giả lập LDPlayer tỷ lệ 1280x720 (chuẩn) và 1920x1080
 """
 
-APP_TITLE = "ThanlongMobile Auto"
-APP_VERSION = "2.5.0"
+APP_TITLE = "GoldTLM"
+APP_VERSION = "2.5.2"
 
 # Cấu hình danh mục Map và quy tắc phân loại vị trí bán đồ Lạc Dương
 MAP_CONFIGS = {

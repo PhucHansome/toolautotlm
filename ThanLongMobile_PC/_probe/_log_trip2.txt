@@ -1,0 +1,7 @@
+start 89361
+[13:01:54] [INFO] [Dummy-4] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[13:03:41] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:03:43] [INFO] [Dummy-4] 📦 Phụ PC_407D0 xin giao dịch — trưởng đi tới bãi
+[13:05:33] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:05:35] [INFO] [Dummy-4] 📦 Phụ PC_707C6 xin giao dịch — trưởng đi tới bãi
+[13:07:16] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế

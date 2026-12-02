@@ -1,0 +1,35 @@
+start 91104
+[13:23:58] [INFO] [Dummy-9] ▶ BẮT ĐẦU [full] — PC_B07EE (hwnd=0xB07EE, 1280x720 tuyệt đối)
+[13:23:58] [INFO] [Dummy-9] ▶ CHUỖI AUTO VÔ HẠN — MODE TẠI BÃI
+[13:23:58] [INFO] [Dummy-9] 🔁 ===== VÒNG LẶP #1 =====
+[13:23:58] [INFO] [Dummy-9] 🚀 P1 — Đội Ngũ → Quân Đoàn → [Xác nhận nếu chưa có] → [X]
+[13:23:58] [INFO] [Dummy-9] ✅ Đã ở tab Đội Ngũ
+[13:23:59] [INFO] [Dummy-9] 🔎 UI trước kim cương (log-only): panel=True tab=DOI_NGU vàng=0.07 đen=0.18 kim_cương=True → sẽ BẤM
+[13:23:59] [INFO] [Dummy-9] [Inject] Đã hook GetCursorPos vào game PID=1828
+[13:24:00] [INFO] [Dummy-9] 🔎 Quân Đoàn: đỏ=0.00 be=1.00 → CASE_2_DIRECT
+[13:24:00] [INFO] [Dummy-9] 🏰 Đã có quân đoàn — cửa sổ mở thẳng
+[13:24:00] [INFO] [Dummy-9] ✔ P1 hoàn tất
+[13:24:00] [INFO] [Dummy-9] 🚀 P2 chu kỳ 1 — máy bay → copy vị trí hiện tại
+[13:24:05] [INFO] [Dummy-9] 📋 Máy bay đã điền vị trí hiện tại — copy từ ô chat
+[13:24:06] [INFO] [Dummy-9] ✅ Lưu train_spot='@GOTO_1500_64_73'
+[13:24:10] [INFO] [Dummy-9] ✔ P2 chu kỳ 1 hoàn tất
+[13:24:10] [INFO] [Dummy-9] 🎯 Bật auto đánh quái
+[13:24:10] [INFO] [Dummy-9] 🛍️ Kiểm tra nhặt vật phẩm (Thiết lập auto)
+[13:24:13] [INFO] [Dummy-9] 🛍️ Nhặt vật phẩm đã bật sẵn
+[13:24:16] [INFO] [Dummy-9] 🎲 Random cycle: 10p → 10.7p
+[13:24:16] [INFO] [Dummy-9] ⏱️ Cày 10 phút rồi về bán đồ
+[13:24:42] [WARNING] [Dummy-9] 🛒 Yêu cầu về bán đồ (3-2-1)
+[13:24:45] [INFO] [Dummy-9] 📦 PHỤ — hết chu kì, xin lượt giao dịch tại bãi
+[13:24:45] [INFO] [Dummy-9] [PoolTrip] ✅ PC_B07EE được lượt giao dịch
+[13:24:45] [INFO] [Dummy-9] ⏳ Chờ trưởng tới bãi — tối đa 300 s, auto vẫn chạy
+[13:26:06] [INFO] [Dummy-9] 👑 Trưởng đã tới bãi — dừng train giao dịch
+[13:26:06] [INFO] [Dummy-9] ⏸ Dừng auto tại chỗ để giao dịch
+[13:26:10] [INFO] [Dummy-9] ℹ️ Bãi Phó Bản — giao dịch tại chỗ (chưa hỗ trợ link)
+[13:26:13] [INFO] [Dummy-9] 🖱 Thẻ mục tiêu (608,150 vành=0.61)
+[13:26:14] [INFO] [Dummy-9] 🖱 Mục Giao dịch (585,271 score=0.93) — vị trí đã ổn định
+[13:26:39] [INFO] [Dummy-9] 📦 Nạp 9/9 món vào ô Bản thân
+[13:26:39] [INFO] [Dummy-9] 🔒 Bấm Khóa
+[13:27:19] [WARNING] [Dummy-9] ⚠️ Cửa sổ giao dịch không đóng — đóng tay
+[13:27:19] [WARNING] [Dummy-9] ⚠️ Lỗi vòng giao dịch (1/3) — thử lại sau 5 s
+[13:27:19] [INFO] [Dummy-9] 🔓 Phụ nhả lượt
+[13:27:19] [WARNING] [Dummy-9] ⏹ Kết thúc luồng auto

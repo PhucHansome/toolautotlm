@@ -1,13 +1,19 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller spec cho tool PC (Thần Long Mobile Client).
+"""PyInstaller spec cho tool PC GoldTLM (Thần Long Mobile Client).
 
 Build (đứng tại thư mục ThanLongMobile_PC):
     pyinstaller ThanLongAuto.spec
+    python build_tools/sign_manifest.py --dist dist/GoldTLM
+
+Bước 2 là BẮT BUỘC: nó sinh dist/<APP_NAME>/integrity.json + hash manifest.
+Thiếu integrity.json thì bản build sẽ tự từ chối chạy (main.py gate).
+KHÔNG đưa integrity.json vào datas — file này sinh sau khi build xong.
 """
 import os
-from PyInstaller.utils.hooks import collect_all, collect_data_files
+from PyInstaller.utils.hooks import (collect_all, collect_data_files,
+                                     collect_submodules)
 
-APP_NAME   = "ThanLongMobileAutoPro"
+APP_NAME   = "GoldTLM"
 ENTRY_FILE = "main.py"
 ICON_FILE  = "icon.ico"
 
@@ -49,6 +55,8 @@ hiddenimports = [
     "pywintypes",
     # Clipboard P2
     "pyperclip",
+    # Chụp màn hình dự phòng (controller: PrintWindow -> mss -> PIL)
+    "mss",
     # ctypes.wintypes — hook callbacks
     "ctypes.wintypes",
     # SSL — requests HTTPS
@@ -70,6 +78,12 @@ hiddenimports = [
     "license_checker",
     "vision",
     "math",
+    # ⭐ Kiểm tra toàn vẹn gói build (verify chữ ký Ed25519)
+    "integrity_check",
+    "cryptography",
+    "cryptography.hazmat.primitives.asymmetric.ed25519",
+    "cryptography.hazmat.primitives.serialization",
+    "cryptography.hazmat.backends.openssl",
     # FIX BUILD EXE
     "packaging",
     "packaging.version",
@@ -95,8 +109,14 @@ datas_collected = list(datas)
 binaries_collected = []
 hiddenimports_collected = list(hiddenimports)
 
+# ⭐ Package tlapp/ (core, team, bot, threads, ui) — nạp toàn bộ module con
+try:
+    hiddenimports_collected += collect_submodules('tlapp')
+except Exception as e:
+    print(f"[Spec] collect_submodules('tlapp') lỗi: {e}")
+
 for pkg in ("cv2", "PyQt5", "numpy", "pytesseract", "requests",
-            "win32", "win32com", "win32comext"):
+            "win32", "win32com", "win32comext", "cryptography"):
     try:
         tmp_datas, tmp_binaries, tmp_hidden = collect_all(pkg)
         datas_collected += tmp_datas

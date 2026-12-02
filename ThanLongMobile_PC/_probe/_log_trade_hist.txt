@@ -1,0 +1,90 @@
+[11:59:40] [INFO] [Dummy-270] 📦 Phụ PC_17080E xin giao dịch — trưởng đi tới bãi
+[12:02:09] [INFO] [Dummy-276] ✔ Giao dịch xong 9 món
+[12:02:50] [INFO] [Dummy-276] ✔ Giao dịch xong 9 món
+[12:03:18] [WARNING] [Dummy-276] ✖ Không thấy cửa sổ giao dịch mở
+[12:03:18] [WARNING] [Dummy-276] ⚠️ Lỗi vòng giao dịch (1/3) — thử lại sau 5 s
+[12:03:59] [INFO] [Dummy-276] ✔ Giao dịch xong 9 món
+[12:04:34] [INFO] [Dummy-276] ✔ Giao dịch xong 2 món
+[12:04:34] [INFO] [Dummy-276] ✅ Xong lượt giao dịch: 29 món / 5 vòng (vòng cuối 2/9 món)
+[12:07:18] [INFO] [Dummy-270] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[12:12:10] [INFO] [Dummy-270] 📦 Phụ PC_707C6 xin giao dịch — trưởng đi tới bãi
+[12:16:34] [WARNING] [Dummy-270] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[12:17:06] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[12:18:14] [INFO] [Dummy-11] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[12:19:12] [INFO] [Dummy-11] 📦 Phụ PC_17080E xin giao dịch — trưởng đi tới bãi
+[12:19:52] [WARNING] [Dummy-11] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[12:20:07] [INFO] [Dummy-182] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[12:20:47] [INFO] [Dummy-182] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[12:24:59] [WARNING] [Dummy-182] ⚠️ Cửa sổ giao dịch không đóng — đóng tay
+[12:25:00] [WARNING] [Dummy-183] ⚠️ Cửa sổ giao dịch không đóng — đóng tay
+[12:25:00] [WARNING] [Dummy-183] ⚠️ Lỗi vòng giao dịch (1/3) — thử lại sau 5 s
+[12:25:47] [INFO] [Dummy-183] ✔ Giao dịch xong 9 món
+[12:26:26] [INFO] [Dummy-183] ✔ Giao dịch xong 9 món
+[12:26:57] [WARNING] [Dummy-183] ✖ Không thấy cửa sổ giao dịch mở
+[12:26:57] [WARNING] [Dummy-183] ⚠️ Lỗi vòng giao dịch (2/3) — thử lại sau 5 s
+[12:27:42] [INFO] [Dummy-183] ✔ Giao dịch xong 9 món
+[12:28:13] [WARNING] [Dummy-183] ✖ Không thấy cửa sổ giao dịch mở
+[12:31:18] [INFO] [Dummy-182] 📦 Phụ PC_407D0 xin giao dịch — trưởng đi tới bãi
+[12:31:32] [WARNING] [Dummy-182] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[12:32:14] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[12:33:37] [INFO] [Dummy-11] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[12:34:23] [INFO] [Dummy-11] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[12:37:19] [WARNING] [Dummy-13] ⚠️ Lỗi vòng giao dịch (1/3) — thử lại sau 5 s
+[12:38:06] [INFO] [Dummy-13] ✔ Giao dịch xong 9 món
+[12:38:49] [INFO] [Dummy-13] ✔ Giao dịch xong 9 món
+[12:39:01] [WARNING] [Dummy-13] ⚠️ Lỗi vòng giao dịch (2/3) — thử lại sau 5 s
+[12:39:34] [WARNING] [Dummy-13] ✖ Không thấy cửa sổ giao dịch mở
+[12:39:34] [INFO] [Dummy-13] ⏳ Đã dồn hết đồ — chờ trưởng đi bán rồi mới bật lại train
+[12:42:18] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[12:42:50] [INFO] [Dummy-4] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[12:43:05] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[12:43:27] [INFO] [Dummy-20] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[12:44:10] [INFO] [Dummy-20] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[12:45:49] [WARNING] [Dummy-22] ⚠️ Lỗi vòng giao dịch (1/3) — thử lại sau 5 s
+[12:46:03] [WARNING] [Dummy-22] ⚠️ Lỗi vòng giao dịch (2/3) — thử lại sau 5 s
+[12:46:37] [WARNING] [Dummy-22] ✖ Không thấy cửa sổ giao dịch mở
+[12:46:37] [INFO] [Dummy-22] ⏳ Đã dồn hết đồ — chờ trưởng đi bán rồi mới bật lại train
+[12:48:16] [WARNING] [Dummy-20] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[12:48:16] [INFO] [Dummy-20] 📦 Phụ PC_407D0 xin giao dịch — trưởng đi tới bãi
+[12:50:33] [INFO] [Dummy-23] ✔ Giao dịch xong 9 món
+[12:50:38] [WARNING] [Dummy-23] ⚠️ Lỗi vòng giao dịch (1/3) — thử lại sau 5 s
+[12:51:32] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[12:52:00] [INFO] [Dummy-4] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[12:54:32] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[12:54:34] [INFO] [Dummy-4] 📦 Phụ PC_407D0 xin giao dịch — trưởng đi tới bãi
+[12:56:19] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[12:56:21] [INFO] [Dummy-4] 📦 Phụ PC_707C6 xin giao dịch — trưởng đi tới bãi
+[12:57:14] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[12:57:16] [INFO] [Dummy-4] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[12:59:01] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:01:08] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[13:01:54] [INFO] [Dummy-4] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[13:03:41] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:03:43] [INFO] [Dummy-4] 📦 Phụ PC_407D0 xin giao dịch — trưởng đi tới bãi
+[13:05:33] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:05:35] [INFO] [Dummy-4] 📦 Phụ PC_707C6 xin giao dịch — trưởng đi tới bãi
+[13:07:16] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:07:18] [INFO] [Dummy-4] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[13:07:31] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:08:01] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[13:08:49] [INFO] [Dummy-4] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[13:10:35] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:10:37] [INFO] [Dummy-4] 📦 Phụ PC_407D0 xin giao dịch — trưởng đi tới bãi
+[13:12:22] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:12:24] [INFO] [Dummy-4] 📦 Phụ PC_707C6 xin giao dịch — trưởng đi tới bãi
+[13:12:40] [WARNING] [Dummy-4] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:13:30] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[13:14:40] [INFO] [Dummy-11] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[13:15:32] [INFO] [Dummy-11] 📦 Phụ PC_307D4 xin giao dịch — trưởng đi tới bãi
+[13:17:16] [WARNING] [Dummy-11] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:17:18] [INFO] [Dummy-11] 📦 Phụ PC_407D0 xin giao dịch — trưởng đi tới bãi
+[13:19:08] [WARNING] [Dummy-11] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:19:10] [INFO] [Dummy-11] 📦 Phụ PC_707C6 xin giao dịch — trưởng đi tới bãi
+[13:20:58] [WARNING] [Dummy-11] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:21:00] [INFO] [Dummy-11] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[13:21:41] [WARNING] [Dummy-11] ⚠️ Lượt chưa trọn — trả lượt, chờ phụ kế
+[13:23:41] [INFO] [Dummy-4] 👑 Trưởng — đứng Đại Lý chờ phụ xin giao dịch
+[13:24:45] [INFO] [Dummy-4] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[13:27:18] [WARNING] [Dummy-4] ⚠️ Cửa sổ giao dịch không đóng — đóng tay
+[13:27:19] [WARNING] [Dummy-9] ⚠️ Cửa sổ giao dịch không đóng — đóng tay
+[13:27:19] [WARNING] [Dummy-9] ⚠️ Lỗi vòng giao dịch (1/3) — thử lại sau 5 s

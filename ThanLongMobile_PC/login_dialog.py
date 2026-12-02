@@ -179,7 +179,7 @@ class LoginDialog(QDialog):
                 self.setWindowIcon(QIcon(icon_path))
         except Exception as e:
             print(f"Lỗi load icon login: {e}")
-        self.setWindowTitle("🔐 Đăng nhập — ThanLongMobile Auto")
+        self.setWindowTitle("🔐 Đăng nhập — GoldTLM")
         self.setFixedSize(460, 400)   # thêm checkbox lưu tài khoản
         self.setWindowFlags(
             Qt.Dialog | Qt.WindowCloseButtonHint | Qt.WindowStaysOnTopHint)
@@ -208,7 +208,7 @@ class LoginDialog(QDialog):
         layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(12)
 
-        title = QLabel("<b>ThanLongMobile Auto</b>")
+        title = QLabel("<b>GoldTLM</b>")
         title.setAlignment(Qt.AlignCenter)
         title.setStyleSheet("font-size: 16px; color: #4CAF50;")
         layout.addWidget(title)

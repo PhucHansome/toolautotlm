@@ -1,0 +1,38 @@
+[13:24:16] [INFO] [Dummy-10] 🛍️ Kiểm tra nhặt vật phẩm (Thiết lập auto)
+[13:24:16] [INFO] [Dummy-9] 🎲 Random cycle: 10p → 10.7p
+[13:24:16] [INFO] [Dummy-9] ⏱️ Cày 10 phút rồi về bán đồ
+[13:24:19] [INFO] [Dummy-10] 🛍️ Nhặt vật phẩm đã bật sẵn
+[13:24:21] [INFO] [Dummy-10] 🎲 Random cycle: 10p → 9.3p
+[13:24:21] [INFO] [Dummy-10] ⏱️ Cày 10 phút rồi về bán đồ
+[13:24:28] [INFO] [Dummy-11] [MouseHook] ⏹ Đã gỡ hook chặn click
+[13:24:35] [INFO] [Dummy-12] [MouseHook] ✅ Đã cài hook chặn click vùng game auto
+[13:24:35] [INFO] [Dummy-10] ▶ RESUME — cày nốt thời gian còn lại
+[13:24:35] [INFO] [Dummy-10] 🔁 ===== VÒNG LẶP #2 =====
+[13:24:35] [INFO] [Dummy-10] 🎯 Bật auto đánh quái
+[13:24:37] [INFO] [Dummy-10] ⏭️ Skip P2 (vừa chạy lúc resume)
+[13:24:37] [INFO] [Dummy-10] ⏱️ Tiếp tục countdown từ 7s
+[13:24:37] [INFO] [Dummy-10] ▶ Cày nốt 549s (giữ tổng chu kì 556s)
+[13:24:42] [WARNING] [Dummy-9] 🛒 Yêu cầu về bán đồ (3-2-1)
+[13:24:43] [WARNING] [Dummy-8] 🛒 Yêu cầu về bán đồ (3-2-1)
+[13:24:43] [WARNING] [Dummy-7] 🛒 Yêu cầu về bán đồ (3-2-1)
+[13:24:43] [WARNING] [Dummy-6] 🛒 Yêu cầu về bán đồ (3-2-1)
+[13:24:45] [WARNING] [Dummy-10] 🛒 Yêu cầu về bán đồ (3-2-1)
+[13:24:45] [INFO] [Dummy-9] 📦 PHỤ — hết chu kì, xin lượt giao dịch tại bãi
+[13:24:45] [INFO] [Dummy-9] [PoolTrip] ✅ PC_B07EE được lượt giao dịch
+[13:24:45] [INFO] [Dummy-9] ⏳ Chờ trưởng tới bãi — tối đa 300 s, auto vẫn chạy
+[13:24:45] [INFO] [Dummy-4] 📦 Phụ PC_B07EE xin giao dịch — trưởng đi tới bãi
+[13:24:45] [INFO] [Dummy-4] 🏯 Bãi train nằm trong Phó Bản Mộ Dung — link chat không tự chạy, vào cổng theo luật teleport (@GOTO_15_160_26)
+[13:24:45] [WARNING] [Dummy-4] [Phó Bản] 🏯 Bắt đầu luồng 12 bước cho [Phó Bản Mộ Dung]. Train spot: @GOTO_1500_64_73
+[13:24:46] [INFO] [Dummy-8] 📦 PHỤ — hết chu kì, xin lượt giao dịch tại bãi
+[13:24:46] [INFO] [Dummy-8] [PoolTrip] PC_707C6 chờ lượt (#1) — PC_B07EE đang giao dịch
+[13:24:46] [INFO] [Dummy-7] 📦 PHỤ — hết chu kì, xin lượt giao dịch tại bãi
+[13:24:46] [INFO] [Dummy-7] [PoolTrip] PC_407D0 chờ lượt (#2) — PC_B07EE đang giao dịch
+[13:24:46] [INFO] [Dummy-6] 📦 PHỤ — hết chu kì, xin lượt giao dịch tại bãi
+[13:24:46] [INFO] [Dummy-6] [PoolTrip] PC_307D4 chờ lượt (#3) — PC_B07EE đang giao dịch
+[13:24:47] [INFO] [MainThread] [Active] hiển thị 0x302E4
+[13:24:48] [INFO] [Dummy-10] 📦 PHỤ — hết chu kì, xin lượt giao dịch tại bãi
+[13:24:48] [INFO] [Dummy-10] [PoolTrip] PC_17080E chờ lượt (#4) — PC_B07EE đang giao dịch
+[13:24:58] [INFO] [Dummy-4] 📑 Tab chat đang ở 'Đoàn'
+[13:24:58] [INFO] [Dummy-4] [Phó Bản] 🏃 Chạy tới NPC cổng — Stuck Detection (threshold=2)...
+[13:24:58] [INFO] [Dummy-4] [Arrival] ⏳ Chờ 4s khởi động sau khi click link rồi mới bắt đầu poll...
+[13:25:03] [INFO] [Dummy-4] [OCR MapName] Đọc thô: '“k MỘÔDUNG'

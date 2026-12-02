@@ -14,6 +14,8 @@ import time
 import requests
 from packaging import version  # Cần cài: pip install packaging
 
+from config import APP_VERSION
+
 
 # ══════════════════════════════════════════════════════════════
 # ⭐ CẤU HÌNH — sửa 2 dòng này thành project Supabase của bạn
@@ -22,6 +24,7 @@ SUPABASE_URL      = "https://ujcmnkhjqeohtyorvusy.supabase.co"
 SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqY21ua2hqcWVvaHR5b3J2dXN5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE3MjY3MDMsImV4cCI6MjEwNzMwMjcwM30.TdWVUXoyknN5SjEWrWPZCinIzL19j3RbHn2vfJklMcg"
 SUPABASE_RPC_NAME = "fn_login_v2"
 SUPABASE_SESSION_RPC = "fn_check_tool_session"   # ⭐ v24.23
+SUPABASE_BUILD_RPC   = "fn_report_build"         # Pha A: ghi nhận build_id
 API_TIMEOUT       = 10
 
 
@@ -120,7 +123,7 @@ def _headers() -> dict:
         "apikey":        SUPABASE_ANON_KEY,
         "Authorization": f"Bearer {SUPABASE_ANON_KEY}",
         "Content-Type":  "application/json",
-        "User-Agent":    "ThanLongAuto/1.0",
+        "User-Agent":    f"GoldTLM/{APP_VERSION}",
         "Accept":        "application/json",
     }
 
@@ -151,7 +154,7 @@ def verify_login(username: str, password: str):
         "p_password":   password,
         "p_ip":         client_ip,
         "p_machine_id": machine_id,
-        "p_user_agent": f"ThanLongAuto/1.0 ({platform.system()})",
+        "p_user_agent": f"GoldTLM/{APP_VERSION} ({platform.system()})",
     }
 
     url = f"{SUPABASE_URL}/rest/v1/rpc/{SUPABASE_RPC_NAME}"
@@ -279,9 +282,47 @@ def check_tool_session(username: str, token: str) -> dict:
         'reason': data.get('reason', 'UNKNOWN'),
     }
 
+# ══════════════════════════════════════════════════════════════
+# PHA A: báo build_id lên server — CHỈ GHI LOG, KHÔNG CHẶN
+# ══════════════════════════════════════════════════════════════
+def report_build(username: str, build_id: str, app_version: str = "") -> bool:
+    """Gửi build_id của bản đang chạy để đối chiếu sau này.
+
+    Không ảnh hưởng luồng login: lỗi mạng / server đều im lặng trả False.
+    Bản chạy từ source không có build_id → bỏ qua.
+    """
+    build_id = str(build_id or "").strip()
+    if not username or not build_id:
+        return False
+
+    payload = {
+        "p_username":    username,
+        "p_build_id":    build_id,
+        "p_app_version": app_version or "",
+        "p_machine_id":  get_machine_id(),
+        "p_ip":          get_public_ip(),
+        "p_user_agent":  f"GoldTLM/{APP_VERSION} ({platform.system()})",
+    }
+    url = f"{SUPABASE_URL}/rest/v1/rpc/{SUPABASE_BUILD_RPC}"
+
+    try:
+        r = requests.post(url, json=payload, headers=_headers(), timeout=5)
+    except Exception as e:
+        logging.warning(f"[Build] không báo được build_id: {e}")
+        return False
+
+    if r.status_code != 200:
+        logging.warning(f"[Build] HTTP {r.status_code}: {r.text[:120]}")
+        return False
+
+    logging.info(f"[Build] đã ghi nhận build_id={build_id} "
+                 f"v{app_version} user='{username}'")
+    return True
+
+
 def check_app_version(current_version: str):
     """
-    Trả về dict: 
+    Trả về dict:
     {'status': 'OK'} 
     {'status': 'UPDATE_REQUIRED', 'url': '...', 'msg': '...'}
     """
